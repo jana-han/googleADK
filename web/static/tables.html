@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Table QR codes · Corner Café</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Poppins:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="page">
+  <div class="backdrop" aria-hidden="true"><span class="arc arc-1"></span><span class="sun"></span></div>
+  <main class="page-main">
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">Corner Café</p>
+        <h1 class="page-title">Scan to order</h1>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-soft" onclick="window.print()">Print</button>
+        <a class="btn btn-dark" href="/kitchen">Kitchen screen</a>
+      </div>
+    </header>
+    <p class="small muted">One QR code per table. Scanning it opens the café’s waiter for that table, and orders show the table number in the kitchen. Put the server on a public address (Cloud Run, for example) so phones can reach it.</p>
+    <div class="qr-grid" id="grid"></div>
+  </main>
+  <script>
+    fetch("/api/tables").then((r) => r.json()).then(({ tables }) => {
+      document.getElementById("grid").innerHTML = tables.map((t) => `
+        <a class="qr-card" href="${t.url}">
+          <span class="qr-table">Table ${t.table}</span>
+          <img src="${t.qr}" alt="QR code for table ${t.table}" width="180" height="180">
+          <span class="qr-cta">✨ Scan to meet your waiter</span>
+        </a>`).join("");
+    });
+  </script>
+</body>
+</html>
