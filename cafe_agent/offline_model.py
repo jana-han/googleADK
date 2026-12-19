@@ -4,10 +4,12 @@ It plugs into ADK exactly where Gemini does (a BaseLlm), so everything else is
 real: the runner, agent transfer, tool calls, state and {placeholders}. It only
 understands simple requests, such as:
 
-    "Hi, I'm Priya and I like spicy food"     "Show me the drinks"
-    "Tell me about the halloumi wrap"           "Add two fries and a cola"
+    "Hi, I'm Priya and I like spicy food"     "I'm feeling really hungry"
+    "Show me the drinks"                        "Tell me about the halloumi wrap"
+    "Add two fries and a cola"                  "Yes, make it a meal" / "No thanks"
     "What goes with it?"                        "Remove the cola"
     "Checkout"                                  "Confirm"
+    "Where's my order?"
 
 How it decides: it reads the guest's latest message and splits it into
 actions, each owned by one agent. Within a turn, actions run in order. An agent
@@ -23,7 +25,18 @@ from typing import AsyncGenerator
 from google.adk.models import BaseLlm, LlmRequest, LlmResponse
 from google.genai import types
 
-from .menu import MENU, find_items, money, normalize_taste
+from .menu import (
+    MOODS,
+    UPGRADES,
+    find_items,
+    find_lines,
+    find_upgrade,
+    line_name,
+    MENU,
+    money,
+    normalize_mood,
+    normalize_taste,
+)
 
 QUOTE_START = "<<<BEGIN_QUOTED_AGENT_CONTENT>>>"
 QUOTE_END = "<<<END_QUOTED_AGENT_CONTENT>>>"
@@ -36,6 +49,7 @@ HOST, MENU_AGENT, RECOMMENDER, CHECKOUT = (
 )
 TOOL_OWNER = {
     "save_profile": HOST,
+    "set_mood": HOST,
     "get_guest_context": HOST,
     "get_past_orders": HOST,
     "order_usual": MENU_AGENT,
@@ -43,10 +57,12 @@ TOOL_OWNER = {
     "show_menu": MENU_AGENT,
     "describe_item": MENU_AGENT,
     "add_item": MENU_AGENT,
+    "upgrade_item": MENU_AGENT,
     "remove_item": MENU_AGENT,
     "recommend": RECOMMENDER,
     "review_order": CHECKOUT,
     "place_order": CHECKOUT,
+    "order_status": CHECKOUT,
 }
 
 NUMBERS = {
@@ -60,10 +76,32 @@ NOT_NAMES = {
     "vegan", "veggie", "spicy", "just", "so", "very", "really", "starving",
     "thinking", "interested", "new", "sure", "also", "into", "allergic",
     "happy", "great", "all", "in", "on", "after", "going", "trying",
+    "feeling", "craving", "tired", "sleepy", "peckish", "famished", "exhausted",
+    "in", "after", "up", "fine", "well",
+}
+
+MOOD_QUESTION = (
+    "How are you feeling today: something light, really hungry, comfort food, "
+    "a treat, something spicy, healthy, or a pick-me-up?"
+)
+MOOD_LINE = {
+    "light": "Something light, got it.",
+    "hungry": "Hungry? Let's fix that.",
+    "comfort": "Comfort food it is.",
+    "treat": "You deserve a treat.",
+    "spicy": "Something with a kick, coming up.",
+    "healthy": "Fresh and healthy, got it.",
+    "energy": "A pick-me-up, coming right up.",
+}
+KITCHEN_LINE = {
+    "received": "The kitchen has your order {id} and will start on it in a moment.",
+    "preparing": "Your order {id} is being prepared right now. It should be ready in about {mins} minutes.",
+    "ready": "Good news: your order {id} is ready!",
+    "served": "Your order {id} has been served. Enjoy!",
 }
 
 RE = {
-    "split": re.compile(r"[.;!?\n]+|\bthen\b|,\s*and\b|,(?=\s*(?:add|remove|tell|show|what|and|check|confirm))", re.I),
+    "split": re.compile(r"[.;!?\n]+|\bthen\b|,\s*and\b|,(?=\s*(?:add|remove|tell|show|what|and|check|confirm|i'?ll|i'?d|can i|could i|give me|get me))", re.I),
     "verb_and": re.compile(
         r"\band\s+(?=(?:add|remove|take|tell|show|what|recommend|suggest|check|confirm|"
         r"i'?ll|i'?d|give|get|describe|drop|place)\b)",
@@ -107,6 +145,21 @@ RE = {
         r"check ?out|that'?s (?:all|it|everything)|i'?m (?:done|finished|ready to (?:order|pay))|"
         r"\bsummar|\bplace (?:the |my )?order|\bbill\b|\bpay\b|\bfinish|complete (?:the |my )?order|"
         r"review (?:the |my )?order|nothing else",
+        re.I,
+    ),
+    "feeling": re.compile(
+        r"\bfeel(?:ing)?\b|\bin the mood\b|\bmood\b|\bi'?m (?:so |really |very |quite )?"
+        r"(?:hungry|starving|tired|peckish|famished|exhausted|sleepy)|\bfancy\b|\bcraving\b",
+        re.I,
+    ),
+    "status": re.compile(
+        r"where(?:'s| is) my (?:order|food)|how long|is (?:it|my order|my food) ready|order status|"
+        r"status of my order|still waiting|ready yet",
+        re.I,
+    ),
+    "upgrade_verb": re.compile(r"\b(?:make|upgrade|upsize|go large|turn|change)\b", re.I),
+    "decline": re.compile(
+        r"^\s*(?:no|nope|nah|no thanks?|no thank you|not today|i'?m (?:good|fine|ok)|that'?s fine|just (?:the|that))\b",
         re.I,
     ),
     "confirm": re.compile(
@@ -314,6 +367,60 @@ def _listed_items(text: str) -> list[str]:
     return picked or [i for _, i in find_items(text)]
 
 
+def offered_upgrade(text: str) -> tuple[str, list[str]] | None:
+    """The item and upgrades a waiter just offered: "Would you like to make it
+    a large for $0.60 more?" -> ("Flat White", ["Large", "Extra shot"])."""
+    m = re.search(r"would you like to (.+?) for \$[\d.]+ more", text, re.I)
+    if not m:
+        return None
+    before = find_items(text[: m.start()]) or find_items(text)
+    if not before:
+        return None
+    item = before[-1][1]
+    lowered = text.lower()
+    named = sorted(
+        (lowered.find(u["pitch"].lower()), u["name"])
+        for u in UPGRADES.get(item, [])
+        if u["pitch"].lower() in lowered
+    )
+    return (item, [n for _, n in named]) if named else None
+
+
+def _without_items(clause: str) -> str:
+    text = clause
+    for item in MENU:
+        for term in [item, *MENU[item]["aliases"]]:
+            text = re.sub(r"(?<![\w-])" + re.escape(term) + r"(?![\w-])", " ", text, flags=re.I)
+    return text
+
+
+def _own_words(clause: str, pos: int, starts: list[int]) -> str:
+    """The words that can describe the item at pos: those since the previous item,
+    plus the rest of the clause when it is the last item ("a cola, large")."""
+    before = [s for s in starts if s < pos]
+    last = not any(s > pos for s in starts)
+    segment = clause[before[-1] if before else 0 : len(clause) if last else pos]
+    return _without_items(segment)
+
+
+def _upgrade_action(clause: str, items: list, offer, mentioned: list) -> Action | None:
+    """'make it a meal', 'large please' (after an offer), 'make the flat white large'."""
+    rest = _without_items(clause)
+    named = [i for _, i in items]
+    adding = bool(RE["add"].search(rest)) and not RE["upgrade_verb"].search(rest)
+    if offer and (not named or offer[0] in named) and not adding:
+        candidates = [offer[0]]
+    elif RE["upgrade_verb"].search(rest):
+        candidates = named or [_last_item(mentioned)]
+    else:
+        return None
+    for item in candidates:
+        upgrade = find_upgrade(item, rest) if item else None
+        if upgrade:
+            return Action("upgrade_item", {"item": item, "upgrade": upgrade["name"]})
+    return None
+
+
 def parse_actions(turn: Turn) -> list[Action]:
     message = turn.message
     actions: list[Action] = []
@@ -321,7 +428,7 @@ def parse_actions(turn: Turn) -> list[Action]:
 
     name_match = RE["name"].search(message)
     name = name_match.group(1) if name_match else ""
-    if name.lower() in NOT_NAMES:
+    if name.lower() in NOT_NAMES or normalize_mood(name):
         name = ""
     # Only read a taste from a preference ("I like spicy food", "I'm vegetarian"),
     # never from an item name ("add a veggie wrap") or a question about one.
@@ -333,8 +440,13 @@ def parse_actions(turn: Turn) -> list[Action]:
     if name or taste:
         actions.append(Action("save_profile", {"name": name.title(), "taste": taste}))
 
-    confirm_pending = "confirm" in turn.last_agent_text.lower()
-    usual_offered = "would you like your usual" in turn.last_agent_text.lower()
+    last_text = turn.last_agent_text.lower()
+    confirm_pending = "confirm" in last_text
+    usual_offered = "would you like your usual" in last_text
+    mood_asked = "how are you feeling" in last_text
+    ready_asked = "ready to order" in last_text
+    offer = offered_upgrade(turn.last_agent_text)
+    mood_recommend = []  # recommend actions that only follow a mood
 
     # The host looks up the time, weather and the guest's habits first thing.
     if turn.first_message:
@@ -355,6 +467,31 @@ def parse_actions(turn: Turn) -> list[Action]:
 
     for clause in _clauses(message):
         items = find_items(clause)
+        if RE["status"].search(clause):
+            actions.append(Action("order_status"))
+            continue
+        upgrade = _upgrade_action(clause, items, offer, mentioned)
+        if upgrade:
+            actions.append(upgrade)
+            continue
+        if offer and RE["confirm"].search(clause) and not items:
+            actions.append(Action("upgrade_item", {"item": offer[0], "upgrade": offer[1][0]}))
+            continue
+        if offer and RE["decline"].search(clause) and not items:
+            if RE["checkout"].search(clause):  # "no thanks, that's all"
+                actions.append(Action("review_order"))
+            continue
+        mood = "" if items or RE["menu"].search(clause) else normalize_mood(clause)
+        if mood and not (RE["preference"].search(clause) and not RE["feeling"].search(clause)) and (
+            mood_asked or RE["feeling"].search(clause) or len(clause.split()) <= 4
+        ):
+            actions.append(Action("set_mood", {"mood": mood}))
+            mood_recommend.append(len(actions))
+            actions.append(Action("recommend", {"item": ""}))
+            continue
+        if RE["confirm"].search(clause) and ready_asked and not items:
+            actions.append(Action("review_order"))
+            continue
         if RE["confirm"].search(clause) and confirm_pending and not items:
             actions.append(Action("place_order"))
             continue
@@ -402,6 +539,7 @@ def parse_actions(turn: Turn) -> list[Action]:
             # "fries and a cola please" -> add; anything else with no item is chat
             adding = bool(items)
 
+        lines = {line.split(" (")[0]: line for line in find_lines(clause)}
         targets = [(pos, item) for pos, item in items]
         if not targets and (removing or viewing or adding):
             if RE["them"].search(clause):
@@ -410,15 +548,21 @@ def parse_actions(turn: Turn) -> list[Action]:
                 item = _last_item(mentioned)
                 targets = [(-1, item)] if item else []
 
+        starts = sorted(pos for pos, _ in targets if pos >= 0)
         for pos, item in targets:
             if removing:
                 qty = _quantity(clause, pos, 0) if pos >= 0 else 0
-                actions.append(Action("remove_item", {"item": item, "quantity": qty}))
+                actions.append(Action("remove_item", {"item": lines.get(item, item), "quantity": qty}))
             elif viewing:
                 actions.append(Action("describe_item", {"item": item}))
             else:
                 qty = _quantity(clause, pos, 1) if pos >= 0 else 1
-                actions.append(Action("add_item", {"item": item, "quantity": qty}))
+                # "a large cola" is added as the upgraded line straight away. Only the
+                # words since the previous item count, so in "fries and a large cola"
+                # the fries stay regular ("a cola, large" works for the last item).
+                upgrade = find_upgrade(item, _own_words(clause, pos, starts)) if pos >= 0 else None
+                line = lines.get(item) or (line_name(item, upgrade["name"]) if upgrade else item)
+                actions.append(Action("add_item", {"item": line, "quantity": qty}))
             mentioned.append(item)
 
         if (adding or removing or viewing) and not targets:
@@ -431,6 +575,9 @@ def parse_actions(turn: Turn) -> list[Action]:
                 args = {"item": words} if viewing else {"item": words, "quantity": 0 if removing else 1}
                 actions.append(Action(tool, args))
 
+    # "I'm hungry, I'll have the burger": they already chose, so no suggestions.
+    if any(a.tool in ("add_item", "order_usual", "reorder_last") for a in actions):
+        actions = [a for i, a in enumerate(actions) if i not in mood_recommend]
     return actions
 
 
@@ -471,6 +618,8 @@ def _guest_context_reply(r: dict, results: list, final: bool) -> list[str]:
         lines.append(f"{r['greeting']}, {name}!")
     else:
         lines.append(f"{r['greeting']}, and welcome to Corner Café!")
+    if r.get("table"):
+        lines.append(f"You're at table {r['table']}.")
     weather, feel = r.get("weather"), r.get("weather_feel")
     if weather:
         mood = {
@@ -484,15 +633,17 @@ def _guest_context_reply(r: dict, results: list, final: bool) -> list[str]:
     if usual:
         lines.append(
             f"Your usual {usual['period']} order is {_items_phrase(usual['items'])} "
-            f"({money(usual['total'])}). Would you like your usual?"
+            f"({money(usual['total'])}): just say \"my usual\" if you fancy it."
         )
     elif r.get("last_order"):
         last = r["last_order"]
         lines.append(f"Last time ({last['weekday']} {last['period']}) you had {_items_phrase(last['items'])}.")
+    has_mood = any(n == "set_mood" for n, _ in results)
+    ordering = any(n in ("add_item", "order_usual", "reorder_last", "recommend") for n, _ in results)
     if not name and not gave_name:
-        lines.append("What's your name, and do you have a taste preference, like spicy or vegetarian?")
-    elif final and not usual and not gave_name:
-        lines.append(f"Would you like to see the menu, or shall I suggest something for this {r['period']}?")
+        lines.append("May I have your name?" + ("" if has_mood or ordering else " And " + MOOD_QUESTION[0].lower() + MOOD_QUESTION[1:]))
+    elif not has_mood and not ordering:
+        lines.append(MOOD_QUESTION)
     return lines
 
 
@@ -536,6 +687,32 @@ def _reply_for(results: list[tuple[str, dict]], final: bool, system: str) -> str
                 lines.append("I don't have a past order for you yet.")
             else:
                 lines.append("Your order has already been placed, so I can't change it.")
+        elif name == "set_mood":
+            lines.append(MOOD_LINE.get(r.get("mood"), "Got it."))
+        elif name == "upgrade_item":
+            if status == "upgraded":
+                cart_changed, total = True, r["cart_total"]
+                lines.append(f"Done! That's {r['quantity']} × {r['item']} (+{money(r['extra'])}).")
+            elif status == "already_upgraded":
+                lines.append(f"Your {r['item']} already has that.")
+            elif status == "no_such_upgrade":
+                options = ", ".join(f"{u['name'].lower()} (+{money(u['price'])})" for u in r.get("upgrades", []))
+                lines.append(f"For the {r['item']} I can do: {options}." if options else f"There are no upgrades for the {r['item']}.")
+            elif status == "order_closed":
+                lines.append("Your order has already been placed, so I can't change it.")
+            else:
+                lines.append(f"There's no {r.get('item')} in your order yet.")
+        elif name == "order_status":
+            if status == "ok":
+                lines.append(
+                    KITCHEN_LINE[r["kitchen_status"]].format(
+                        id=r["order_id"], mins=max(1, r["ready_in_minutes"] - r["minutes_waited"])
+                    )
+                )
+                if r["kitchen_status"] == "ready" and r.get("table"):
+                    lines.append(f"It's on its way to table {r['table']}.")
+            else:
+                lines.append("You haven't placed an order yet. Tell me what you'd like!")
         elif name == "save_profile":
             who = r.get("name")
             greeted = any(n == "get_guest_context" for n, _ in results)
@@ -563,7 +740,7 @@ def _reply_for(results: list[tuple[str, dict]], final: bool, system: str) -> str
         elif name == "add_item":
             if status == "added":
                 cart_changed, total = True, r["cart_total"]
-                lines.append(f"Added {r['added']} × {r['item']}.")
+                lines.append(f"{'Great choice! ' if r.get('upgrades') else ''}Added {r['added']} × {r['item']}.")
             elif status == "order_closed":
                 lines.append("Your order has already been placed, so I can't change it.")
             else:
@@ -582,10 +759,11 @@ def _reply_for(results: list[tuple[str, dict]], final: bool, system: str) -> str
         elif name == "recommend":
             picks = r.get("suggestions", [])
             if picks:
-                lines.append("Here's what I'd suggest:")
+                mood_known = re.search(r"Mood today: \w", system)
+                lines.append("Here's what I'd pick for you:" if mood_known else "Here's what I'd suggest:")
                 lines.extend(f"- **{p['item']}** · {money(p['price'])}: {p['reason']}" for p in picks)
                 if final:
-                    lines.append("Just say \"add\" and the name, or \"add them\" for all of them.")
+                    lines.append("Just tell me what you'd like, or ask to see the full menu.")
             else:
                 lines.append("Your order already looks complete to me!")
         elif name == "review_order":
@@ -596,7 +774,7 @@ def _reply_for(results: list[tuple[str, dict]], final: bool, system: str) -> str
                     f"- {l['quantity']} × {l['item']} · {money(l['line_total'])}" for l in r["lines"]
                 )
                 lines.append(f"**Total: {money(r['total'])}**")
-                lines.append("Shall I place it? Say **confirm** to go ahead, or tell me what to change.")
+                lines.append("Shall I send it to the kitchen? Say **confirm** to go ahead, or tell me what to change.")
             elif status == "empty":
                 lines.append("Your order is empty so far. Ask for the menu, or tell me what you'd like.")
             else:
@@ -604,8 +782,11 @@ def _reply_for(results: list[tuple[str, dict]], final: bool, system: str) -> str
         elif name == "place_order":
             if status == "placed":
                 lines.append(
-                    f"Done! Order **{r['order_id']}** is placed: {money(r['total'])}, ready in about "
-                    f"{r['ready_in_minutes']} minutes. Thanks for visiting Corner Café!"
+                    f"Thank you! Order **{r['order_id']}** ({money(r['total'])}) has gone to the kitchen "
+                    f"and will be ready in about {r['ready_in_minutes']} minutes."
+                )
+                lines.append(
+                    f"We'll bring it to table {r['table']}." if r.get("table") else "You can follow it right here."
                 )
             elif status == "needs_review":
                 lines.append("Let me read your order back first. Say \"checkout\".")
@@ -614,14 +795,27 @@ def _reply_for(results: list[tuple[str, dict]], final: bool, system: str) -> str
             else:
                 lines.append(f"Your order {r.get('order_id', '')} has already been placed.")
 
+    upsell = None
+    for name, r in results:
+        if name == "add_item" and r.get("status") == "added" and r.get("upgrades"):
+            upsell = r
     if cart_changed and total is not None:
         lines.append(f"Your total is {money(total)}.")
-        if final:
-            lines.append("Would you like a suggestion to go with it, or are you ready to check out?")
+        if final and upsell:
+            first, *others = upsell["upgrades"]
+            lines.append(f"Would you like to {first['pitch']} for {money(first['price'])} more?")
+            if others:
+                lines.append(f"Or I can {others[0]['pitch']} for {money(others[0]['price'])}.")
+        elif final:
+            lines.append("Anything else, or are you ready to order?")
     if final and results and results[-1][0] == "describe_item" and results[-1][1].get("status") == "success":
         lines.append("Shall I add it to your order?")
     if final and results and results[-1][0] == "save_profile":
-        lines.append("Would you like to see the menu, or shall I suggest something?")
+        lines.append(
+            "Would you like to see the menu, or shall I suggest something?"
+            if re.search(r"Mood today: \w", system)
+            else MOOD_QUESTION
+        )
     if final and cart_changed is False and results and results[-1][0] == "get_past_orders":
         lines.append("Say \"same as last time\" to order your last one again.")
     return "\n".join(lines)
@@ -672,6 +866,8 @@ def decide(agent_name: str, request: LlmRequest) -> list[types.Part]:
 
     if turn.own_results:
         return [types.Part(text=_reply_for(turn.own_results, final=True, system=system))]
+    if RE["decline"].search(turn.message) and offered_upgrade(turn.last_agent_text):
+        return [types.Part(text="No problem! Anything else, or are you ready to order?")]
     return [types.Part(text=_fallback(agent_name, system))]
 
 

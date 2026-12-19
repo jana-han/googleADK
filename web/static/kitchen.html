@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kitchen · Corner Café</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%232b1d14'/><text x='16' y='21' font-size='15' text-anchor='middle'>🍳</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Poppins:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="page">
+  <div class="backdrop" aria-hidden="true"><span class="arc arc-1"></span><span class="sun"></span></div>
+  <main class="page-main">
+    <header class="page-head">
+      <div>
+        <p class="eyebrow">Corner Café</p>
+        <h1 class="page-title">Kitchen</h1>
+      </div>
+      <div class="page-actions">
+        <span class="live-dot" id="live">Live</span>
+        <a class="btn btn-soft" href="/tables">Table QR codes</a>
+        <a class="btn btn-dark" href="/">Guest app</a>
+      </div>
+    </header>
+    <p class="small muted kitchen-hint">Orders appear here the moment a guest confirms. Tap a ticket’s button to move it on; in the demo they also move on by themselves.</p>
+    <div class="board" id="board">
+      <section class="lane" data-lane="received"><h2>New <span class="count"></span></h2><div class="tickets"></div></section>
+      <section class="lane" data-lane="preparing"><h2>Preparing <span class="count"></span></h2><div class="tickets"></div></section>
+      <section class="lane" data-lane="ready"><h2>Ready <span class="count"></span></h2><div class="tickets"></div></section>
+    </div>
+  </main>
+  <script src="/static/kitchen.js"></script>
+</body>
+</html>

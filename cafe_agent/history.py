@@ -18,7 +18,7 @@ from collections import Counter
 from datetime import datetime, timedelta
 from pathlib import Path
 
-from .menu import MENU, price_of
+from .menu import is_line, price_of
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS orders (
@@ -118,7 +118,7 @@ class OrderHistory:
         in_period = [o for o in orders if o["period"] == period]
         item_counts: Counter = Counter()
         for o in orders:
-            item_counts.update(i for i in o["items"] if i in MENU)
+            item_counts.update(i for i in o["items"] if is_line(i))
         return {
             "visits": len(orders),
             "last_order": _summary(orders[0]) if orders else None,
@@ -142,7 +142,7 @@ def usual_order(orders: list[dict], period: str) -> dict | None:
     quantities: dict[str, Counter] = {}
     for o in orders:
         for item, qty in o["items"].items():
-            if item not in MENU:
+            if not is_line(item):
                 continue
             in_orders[item] += 1
             quantities.setdefault(item, Counter())[qty] += 1

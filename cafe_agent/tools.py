@@ -7,11 +7,15 @@ State keys (all set to safe defaults by init_state, so no agent ever sees a
 missing key):
 
     name, taste        the guest's profile
-    cart               {item: quantity}
+    mood               how the guest feels today ("light", "hungry", ...)
+    table              the table the guest scanned the QR code at, if any
+    cart               {line: quantity}; a line is an item, or an upgraded
+                       item such as "Flat White (Large)"
     cart_total         float
     viewed             items the guest asked about, oldest first
     suggested          items the recommender offered
-    order_status       "open" -> "reviewing" -> "placed"
+    order_status       "open" -> "reviewing" -> "placed" (then the kitchen
+                       takes over: see kitchen.py)
     order_id           set once the order is placed
     context            time of day, weekday and weather (see context.py),
                        refreshed by the server before every turn
@@ -29,7 +33,24 @@ from google.adk.tools import ToolContext
 
 from .context import current_context
 from .history import get_store
-from .menu import CATEGORIES, CURRENCY, MENU, normalize_taste, price_of, resolve_item, similar_items
+from .kitchen import get_kitchen
+from .menu import (
+    CATEGORIES,
+    CURRENCY,
+    MENU,
+    MOODS,
+    base_item,
+    find_upgrade,
+    is_line,
+    line_name,
+    normalize_mood,
+    normalize_taste,
+    price_of,
+    resolve_item,
+    similar_items,
+    split_line,
+    upgrades_for,
+)
 from .recommender import recommend_items
 
 MAX_QUANTITY = 10
@@ -37,6 +58,8 @@ MAX_QUANTITY = 10
 DEFAULT_STATE = {
     "name": "",
     "taste": "",
+    "mood": "",
+    "table": "",
     "cart": {},
     "cart_total": 0.0,
     "viewed": [],
@@ -139,6 +162,21 @@ def save_profile(name: str, taste: str, tool_context: ToolContext) -> dict:
     }
 
 
+def set_mood(mood: str, tool_context: ToolContext) -> dict:
+    """Saves how the guest is feeling today, so suggestions can suit it.
+
+    Args:
+        mood: The guest's mood in their words or one of: light, hungry,
+            comfort, treat, spicy, healthy, energy.
+
+    Returns:
+        A dict with a status and the saved mood.
+    """
+    key = normalize_mood(mood) or mood.strip().lower()[:40]
+    tool_context.state["mood"] = key
+    return {"status": "saved", "mood": key, "label": MOODS[key]["label"] if key in MOODS else mood}
+
+
 # ---------------------------------------------------------------------------
 # Menu
 # ---------------------------------------------------------------------------
@@ -208,18 +246,64 @@ def add_item(item: str, quantity: int, tool_context: ToolContext) -> dict:
     state = tool_context.state
     if state.get("order_status") == "placed":
         return _closed()
-    name = resolve_item(item)
+    line = item.strip() if split_line(item.strip())[1] else None
+    name = line or resolve_item(item)
     if name is None:
         return _unknown(item)
     quantity = max(1, min(int(quantity or 1), MAX_QUANTITY))
     cart = dict(state.get("cart", {}))
     cart[name] = min(cart.get(name, 0) + quantity, MAX_QUANTITY)
     total = _save_cart(state, cart)
-    return {
+    result = {
         "status": "added",
         "item": name,
         "added": quantity,
         "quantity": cart[name],
+        "cart_total": total,
+    }
+    if not split_line(name)[1] and upgrades_for(name):
+        # A waiter offers the first of these, with its price.
+        result["upgrades"] = upgrades_for(name)
+    return result
+
+
+def upgrade_item(item: str, upgrade: str, tool_context: ToolContext) -> dict:
+    """Upgrades an item already in the order, such as a large coffee or making
+    a burger a meal. Only call it when the guest accepts an upgrade.
+
+    Args:
+        item: The item in the order, such as "Flat White".
+        upgrade: The upgrade's name from add_item's upgrades, such as "Large"
+            or "Meal".
+
+    Returns:
+        A dict with a status, the upgraded line, the extra cost and the total.
+    """
+    state = tool_context.state
+    if state.get("order_status") == "placed":
+        return _closed()
+    base = resolve_item(item)
+    cart = dict(state.get("cart", {}))
+    lines = [k for k in cart if base and base_item(k) == base]
+    if not lines:
+        return {"status": "not_in_order", "item": base or item}
+    chosen = find_upgrade(base, upgrade)
+    if chosen is None:
+        return {"status": "no_such_upgrade", "item": base, "upgrades": upgrades_for(base)}
+    line = next((k for k in lines if not split_line(k)[1]), lines[-1])
+    new = line_name(base, chosen["name"])
+    if line == new:
+        return {"status": "already_upgraded", "item": new, "cart_total": state.get("cart_total", 0.0)}
+    qty = cart.pop(line)
+    cart[new] = min(cart.get(new, 0) + qty, MAX_QUANTITY)
+    total = _save_cart(state, cart)
+    return {
+        "status": "upgraded",
+        "item": new,
+        "upgrade": chosen["name"],
+        "pitch": chosen["pitch"],
+        "quantity": qty,
+        "extra": round((price_of(new) - price_of(line)) * qty, 2),
         "cart_total": total,
     }
 
@@ -237,8 +321,15 @@ def remove_item(item: str, quantity: int, tool_context: ToolContext) -> dict:
     state = tool_context.state
     if state.get("order_status") == "placed":
         return _closed()
-    name = resolve_item(item)
     cart = dict(state.get("cart", {}))
+    name = item.strip() if item.strip() in cart else resolve_item(item)
+    if name is not None and name not in cart:
+        # "remove the chicken burger" when the order has "Spicy Chicken Burger (Meal)"
+        name = next((k for k in reversed(list(cart)) if base_item(k) == name), name)
+    if name is None:
+        # "remove the burger" when only one line in the order is a burger
+        matches = [k for k in cart if item.strip().lower() in k.lower()]
+        name = matches[0] if len(matches) == 1 else None
     if name is None or name not in cart:
         return {"status": "not_in_order", "item": name or item}
     quantity = int(quantity or 0)
@@ -277,6 +368,7 @@ def recommend(item: str, tool_context: ToolContext) -> dict:
         focus=resolve_item(item) if item else None,
         context=state.get("context") or {},
         habits=_habits(tool_context),
+        mood=state.get("mood", ""),
     )
     state["suggested"] = [s["item"] for s in suggestions]
     return {"status": "ok", "suggestions": suggestions}
@@ -340,11 +432,45 @@ def place_order(tool_context: ToolContext) -> dict:
         weekday=ctx["weekday"],
         weather=(ctx.get("weather") or {}).get("summary", ""),
     )
+    ready_in = 8 + 2 * sum(state["cart"].values())
+    ticket = get_kitchen().send(
+        order_id=order_id,
+        user_id=tool_context.user_id,
+        guest=state.get("name", ""),
+        table=state.get("table", ""),
+        items=dict(state["cart"]),
+        total=state.get("cart_total", 0.0),
+        ready_in=ready_in,
+    )
     return {
         "status": "placed",
         "order_id": order_id,
         "total": state.get("cart_total", 0.0),
-        "ready_in_minutes": 10 + 2 * sum(state["cart"].values()),
+        "table": state.get("table", ""),
+        "sent_to_kitchen": True,
+        "kitchen_status": ticket["status"],
+        "ready_in_minutes": ready_in,
+    }
+
+
+def order_status(tool_context: ToolContext) -> dict:
+    """Checks on the guest's placed order in the kitchen: received,
+    preparing, ready or served. Use it for "where is my order?".
+
+    Returns:
+        A dict with a status and the kitchen's progress on the order.
+    """
+    order_id = tool_context.state.get("order_id", "")
+    ticket = get_kitchen().ticket(order_id) if order_id else None
+    if not ticket:
+        return {"status": "no_order", "message": "This guest has not placed an order yet."}
+    return {
+        "status": "ok",
+        "order_id": order_id,
+        "kitchen_status": ticket["status"],
+        "ready_in_minutes": ticket["ready_in_minutes"],
+        "minutes_waited": ticket["age_seconds"] // 60,
+        "table": ticket["table"],
     }
 
 
@@ -368,6 +494,8 @@ def get_guest_context(tool_context: ToolContext) -> dict:
     return {
         "status": "ok",
         "name": state.get("name", ""),
+        "table": state.get("table", ""),
+        "mood": state.get("mood", ""),
         "returning": habits["visits"] > 0,
         "visits": habits["visits"],
         "time": ctx["time"],
@@ -416,7 +544,7 @@ def get_past_orders(limit: int, tool_context: ToolContext) -> dict:
 def _add_items(state, items: dict) -> dict:
     cart = dict(state.get("cart", {}))
     for name, qty in items.items():
-        if name in MENU:
+        if is_line(name):
             cart[name] = min(cart.get(name, 0) + int(qty), MAX_QUANTITY)
     total = _save_cart(state, cart)
     return {"status": "added", "items": items, "cart_total": total}

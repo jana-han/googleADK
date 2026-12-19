@@ -2,147 +2,257 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Corner Café · Multi-agent ordering with Google ADK</title>
-  <meta name="description" content="A live demo of four Google ADK agents sharing one session to take a café order. Watch every handoff, tool call and state change as it happens.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%232b211b'/><text x='16' y='21' font-size='13' text-anchor='middle' fill='%23f7f1e8' font-family='Georgia'>CC</text></svg>">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#fbeef0">
+  <title>Corner Café · Your personal café concierge</title>
+  <meta name="description" content="An AI café concierge built with Google ADK: four agents that know the time, the weather and your usual order. Chat or talk to order.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23f2a900'/><path d='M16 6c.5 4 2.5 6 6.5 6.5-4 .5-6 2.5-6.5 6.5-.5-4-2.5-6-6.5-6.5 4-.5 6-2.5 6.5-6.5z' fill='white'/></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Poppins:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand">
-      <span class="logo" aria-hidden="true">CC</span>
-      <div>
-        <h1>Corner Café</h1>
-        <p class="tagline">Four Google ADK agents that know the time, the weather and your usual order.</p>
+  <!-- Icon sprite -->
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <symbol id="i-cart" viewBox="0 0 24 24"><path d="M3 4h2l2.2 10.2a2 2 0 0 0 2 1.6h7.6a2 2 0 0 0 2-1.5L20.5 8H6.2"/><circle cx="10" cy="20" r="1.2"/><circle cx="17" cy="20" r="1.2"/></symbol>
+      <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
+      <symbol id="i-home" viewBox="0 0 24 24"><path d="M7 17.5h10V21H7zM7 17.5v-3.9A4 4 0 0 1 6.2 6a4 4 0 0 1 5.8-2 4 4 0 0 1 5.8 2 4 4 0 0 1-.8 7.6v3.9"/></symbol>
+      <symbol id="i-list" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r=".9"/><circle cx="4.5" cy="12" r=".9"/><circle cx="4.5" cy="18" r=".9"/></symbol>
+      <symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 6a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-7l-4.5 4v-4.2A3 3 0 0 1 4 13z"/><path d="M8.5 9.6h.01M12 9.6h.01M15.5 9.6h.01" stroke-width="2.6"/></symbol>
+      <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.8"/><path d="M4.8 20.5a7.2 7.2 0 0 1 14.4 0z"/></symbol>
+      <symbol id="i-agents" viewBox="0 0 24 24"><circle cx="12" cy="5" r="2.2"/><circle cx="5" cy="18.5" r="2.2"/><circle cx="12" cy="18.5" r="2.2"/><circle cx="19" cy="18.5" r="2.2"/><path d="M12 7.2V12M5 16.3V12h14v4.3M12 12v4.3"/></symbol>
+      <symbol id="i-send" viewBox="0 0 24 24"><path d="M20.5 3.5 10 14M20.5 3.5 14 20.5l-4-6.5-6.5-4z"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/></symbol>
+      <symbol id="i-keyboard" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h.01M10.5 10h.01M14 10h.01M17.5 10h.01M7.5 14h9" stroke-width="2"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+      <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+      <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+      <symbol id="i-speaker" viewBox="0 0 24 24"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+      <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4.5V11h-6.5"/></symbol>
+      <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M10 3c.5 3.8 2.4 5.7 6.2 6.2-3.8.5-5.7 2.4-6.2 6.2-.5-3.8-2.4-5.7-6.2-6.2C7.6 8.7 9.5 6.8 10 3z" fill="currentColor" stroke="none"/><path d="M18 13.5c.3 2 1.3 3 3.3 3.3-2 .3-3 1.3-3.3 3.3-.3-2-1.3-3-3.3-3.3 2-.3 3-1.3 3.3-3.3z" fill="currentColor" stroke="none"/></symbol>
+    </defs>
+  </svg>
+
+  <div class="backdrop" aria-hidden="true"><span class="arc arc-1"></span><span class="arc arc-2"></span><span class="sun"></span></div>
+
+  <div class="app">
+    <!-- Navigation: a floating pill on phones, a rail on larger screens -->
+    <nav class="nav" aria-label="Main">
+      <span class="nav-logo" aria-hidden="true"><svg><use href="#i-sparkle"/></svg></span>
+      <button class="nav-btn" data-view="home" aria-label="Home" title="Home"><svg><use href="#i-home"/></svg></button>
+      <button class="nav-btn" data-view="menu" aria-label="Menu" title="Menu"><svg><use href="#i-list"/></svg></button>
+      <button class="nav-btn nav-main" data-view="chat" aria-label="Food chat" title="Food chat"><svg><use href="#i-chat"/></svg></button>
+      <button class="nav-btn" data-view="you" aria-label="You: history and demo settings" title="You"><svg><use href="#i-user"/></svg></button>
+      <button class="nav-btn nav-agents" data-view="agents" aria-label="Agents: behind the scenes" title="Behind the scenes"><svg><use href="#i-agents"/></svg></button>
+    </nav>
+
+    <main class="main">
+      <!-- HOME -->
+      <section class="view view-home" id="view-home" data-panel="home" aria-label="Home">
+        <header class="bar">
+          <button class="round-btn" data-view="agents" aria-label="Behind the scenes"><svg><use href="#i-menu"/></svg></button>
+          <span class="table-badge" id="table-badge" hidden></span>
+          <span class="mode-badge home-mode" data-mode-badge>…</span>
+          <button class="round-btn cart-btn" data-open="cart" aria-label="Your order"><svg><use href="#i-cart"/></svg><span class="cart-count" hidden>0</span></button>
+        </header>
+
+        <div class="scroll home-scroll">
+          <div class="hero">
+            <p class="greeting" id="home-greeting">Welcome</p>
+            <h1 class="display">I’m your personal<br>café concierge.</h1>
+            <p class="lede">Tell me your craving,<br>I’ll handle the rest.</p>
+
+            <button class="orb" id="home-orb" data-open="voice" aria-label="Talk to the concierge">
+              <span class="orb-ring" aria-hidden="true"></span>
+              <svg class="orb-spark" aria-hidden="true"><use href="#i-sparkle"/></svg>
+              <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+            </button>
+            <p class="orb-caption">AI-powered ordering</p>
+
+            <button class="context-chip" id="context-chip" data-view="you" title="Change the time and weather in You">
+              <span id="context-text">Checking the time and weather…</span>
+            </button>
+          </div>
+
+          <div class="usual-card" id="usual-card" hidden></div>
+
+          <h2 class="section-title">How are you feeling today?</h2>
+          <div class="chips home-chips" id="mood-chips"></div>
+
+          <h2 class="section-title">Quick suggestions</h2>
+          <div class="chips home-chips">
+            <button class="chip" data-say="Hi!"><span class="chip-art">👋</span>Say hi</button>
+            <button class="chip" data-say="My usual, please"><span class="chip-art">☕</span>Order my usual</button>
+            <button class="chip" data-say="Same as last time"><span class="chip-art">🔁</span>Same as last time</button>
+            <button class="chip" data-say="Show me the menu"><span class="chip-art">📋</span>Show the menu</button>
+          </div>
+        </div>
+
+        <form class="composer" data-composer autocomplete="off">
+          <button type="button" class="composer-icon" data-open="voice" aria-label="Talk instead"><svg><use href="#i-sparkles"/></svg></button>
+          <label class="sr-only" for="home-input">What do you want?</label>
+          <input id="home-input" maxlength="500" placeholder="What do you want?">
+          <button type="submit" class="send-btn" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+        </form>
+      </section>
+
+      <!-- CHAT -->
+      <section class="view view-chat" id="view-chat" data-panel="chat" aria-label="Food chat">
+        <header class="bar">
+          <button class="round-btn" data-view="home" aria-label="Back to home"><svg><use href="#i-menu"/></svg></button>
+          <h1 class="bar-title">Food Chat</h1>
+          <button class="round-btn cart-btn" data-open="cart" aria-label="Your order"><svg><use href="#i-cart"/></svg><span class="cart-count" hidden>0</span></button>
+        </header>
+        <div class="scroll messages" id="messages" role="log" aria-live="polite"></div>
+        <div class="typing" id="typing" hidden><span class="typing-dots"><i></i><i></i><i></i></span><span id="typing-text">Thinking…</span></div>
+        <div class="chips chat-chips" id="replies" aria-label="Quick replies"></div>
+        <form class="composer" data-composer autocomplete="off">
+          <button type="button" class="composer-icon" data-open="voice" aria-label="Voice chat"><svg><use href="#i-mic"/></svg></button>
+          <label class="sr-only" for="chat-input">Message</label>
+          <input id="chat-input" maxlength="500" placeholder="Ask for anything on the menu…">
+          <button type="submit" class="send-btn" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+        </form>
+      </section>
+
+      <!-- MENU -->
+      <section class="view view-menu" id="view-menu" data-panel="menu" aria-label="Menu">
+        <header class="bar">
+          <span class="bar-spacer"></span>
+          <h1 class="bar-title">Menu</h1>
+          <button class="round-btn cart-btn" data-open="cart" aria-label="Your order"><svg><use href="#i-cart"/></svg><span class="cart-count" hidden>0</span></button>
+        </header>
+        <div class="chips menu-filters" id="menu-filters" aria-label="Categories"></div>
+        <div class="scroll"><div class="menu-grid" id="menu-grid"></div></div>
+      </section>
+
+      <!-- YOU -->
+      <section class="view view-you" id="view-you" data-panel="you" aria-label="You">
+        <header class="bar">
+          <span class="bar-spacer"></span>
+          <h1 class="bar-title">You</h1>
+          <button class="round-btn" id="new-session" aria-label="Start a new conversation" title="Start over"><svg><use href="#i-refresh"/></svg></button>
+        </header>
+        <div class="scroll you-scroll">
+          <div class="glass-card">
+            <h2 class="card-title">Who’s ordering?</h2>
+            <div class="guest-options" id="guest-options" role="radiogroup" aria-label="Guest"></div>
+          </div>
+          <div class="glass-card">
+            <h2 class="card-title">Try a different moment <span class="tag-soft">demo</span></h2>
+            <p class="small muted">The concierge greets you and suggests food for the time of day and the weather.</p>
+            <div class="seg" id="time-seg" role="radiogroup" aria-label="Time of day">
+              <button type="button" role="radio" data-time="">Now</button>
+              <button type="button" role="radio" data-time="08:30">Breakfast</button>
+              <button type="button" role="radio" data-time="12:30">Lunch</button>
+              <button type="button" role="radio" data-time="16:00">Afternoon</button>
+              <button type="button" role="radio" data-time="19:30">Evening</button>
+            </div>
+            <div class="seg" id="weather-seg" role="radiogroup" aria-label="Weather">
+              <button type="button" role="radio" data-weather="">Live</button>
+            </div>
+            <div class="context-now" id="context-now" aria-live="polite"></div>
+          </div>
+          <div class="glass-card">
+            <h2 class="card-title">For the café <span class="tag-soft">staff</span></h2>
+            <p class="small muted">Each table has a QR code that opens this page for that table. Orders go to the kitchen screen.</p>
+            <div class="staff-links">
+              <a class="btn btn-soft" href="/tables" target="_blank" rel="noopener">Table QR codes</a>
+              <a class="btn btn-dark" href="/kitchen" target="_blank" rel="noopener">Kitchen screen</a>
+            </div>
+          </div>
+          <div class="glass-card">
+            <h2 class="card-title">Your usual orders</h2>
+            <ul class="usuals" id="usuals"></ul>
+          </div>
+          <div class="glass-card">
+            <h2 class="card-title">Past orders</h2>
+            <ul class="past-orders" id="past-orders"></ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- AGENTS (on wide screens the panel lives in the side column instead) -->
+      <section class="view view-agents" id="view-agents" data-panel="agents" aria-label="Behind the scenes">
+        <header class="bar">
+          <span class="bar-spacer"></span>
+          <h1 class="bar-title">Behind the scenes</h1>
+          <span class="bar-spacer"></span>
+        </header>
+        <div class="scroll" id="agents-slot"></div>
+      </section>
+    </main>
+
+    <!-- Side column on wide screens: the order and the agents -->
+    <aside class="aside" aria-label="Your order and the agents">
+      <div class="glass-card order-card">
+        <div class="order-head"><h2 class="card-title">Your order</h2><span class="pill" data-order-status>open</span></div>
+        <div data-cart></div>
       </div>
+      <div class="aside-agents" id="aside-agents-slot">
+        <!-- The agents panel: one element, moved between here and the Agents view -->
+        <div class="agents-panel glass-card" id="agents-panel">
+          <div class="agents-head">
+            <h2 class="card-title">The agents</h2>
+            <span class="mode-badge" data-mode-badge>…</span>
+          </div>
+          <p class="small muted">Four Google ADK agents share one session. Watch each handoff, tool call and state change.</p>
+          <div class="agent-map" id="agent-map"></div>
+          <div class="trace-head"><h3 class="mini-title">Live trace</h3><label class="toggle"><input type="checkbox" id="show-state"> state</label></div>
+          <ol class="trace" id="trace"><li class="trace-empty">Say something to the concierge to see the agents work.</li></ol>
+          <pre class="state-json" id="state-json" hidden></pre>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Cart sheet -->
+  <div class="sheet" id="cart-sheet" hidden>
+    <div class="sheet-scrim" data-close="cart"></div>
+    <div class="sheet-panel" role="dialog" aria-modal="true" aria-labelledby="cart-title">
+      <div class="sheet-grip" aria-hidden="true"></div>
+      <div class="order-head">
+        <h2 class="sheet-title" id="cart-title">Your order</h2>
+        <span class="pill" data-order-status>open</span>
+        <button class="round-btn small" data-close="cart" aria-label="Close"><svg><use href="#i-x"/></svg></button>
+      </div>
+      <div data-cart></div>
     </div>
-    <div class="topbar-actions">
-      <span id="mode-badge" class="badge" title="Which model the agents use">connecting…</span>
-      <button id="new-session" class="btn btn-ghost" type="button">New session</button>
+  </div>
+
+  <!-- Voice chat -->
+  <div class="voice" id="voice" hidden role="dialog" aria-modal="true" aria-labelledby="voice-title">
+    <header class="bar">
+      <button class="round-btn" data-close="voice" aria-label="Close voice chat"><svg><use href="#i-x"/></svg></button>
+      <h1 class="bar-title" id="voice-title">Voice Chat</h1>
+      <button class="round-btn cart-btn" data-open="cart" aria-label="Your order"><svg><use href="#i-cart"/></svg><span class="cart-count" hidden>0</span></button>
+    </header>
+    <p class="voice-sub"><span class="mini-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>AI-powered ordering</p>
+
+    <div class="voice-stage">
+      <svg class="wave wave-left" viewBox="0 0 200 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60h70l6-8 6 16 6-30 7 50 6-62 7 64 6-46 6 30 5-14 6 6h65"/></svg>
+      <svg class="wave wave-right" viewBox="0 0 200 120" preserveAspectRatio="none" aria-hidden="true"><path d="M0 60h65l6-6 5 14 6-30 6 46 7-64 6 62 7-50 6 30 6-16 6 8h70"/></svg>
+      <span class="halo h1"></span><span class="halo h2"></span><span class="halo h3"></span>
+      <button class="orb orb-big" id="voice-orb" aria-label="Start or stop listening">
+        <span class="orb-ring" aria-hidden="true"></span>
+        <svg class="orb-spark" aria-hidden="true"><use href="#i-sparkle"/></svg>
+        <span class="eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
+      </button>
     </div>
-  </header>
 
-  <section class="contextbar" aria-label="Who is ordering, when, and the weather">
-    <label class="ctl">Guest
-      <select id="guest-select"></select>
-    </label>
-    <label class="ctl">Time
-      <select id="time-select">
-        <option value="">Now</option>
-        <option value="08:30">08:30 · breakfast</option>
-        <option value="12:30">12:30 · lunch</option>
-        <option value="16:00">16:00 · afternoon</option>
-        <option value="19:30">19:30 · evening</option>
-      </select>
-    </label>
-    <label class="ctl">Weather
-      <select id="weather-select"><option value="">Live at the café</option></select>
-    </label>
-    <div id="context-now" class="context-now" aria-live="polite"></div>
-    <span class="ctx-hint">Change these to see the greeting and suggestions change.</span>
-  </section>
+    <p class="voice-transcript" id="voice-transcript" aria-live="polite"></p>
+    <p class="voice-reply" id="voice-reply" aria-live="polite"></p>
+    <p class="voice-status" id="voice-status">Tap the mic and tell me what you’d like.</p>
 
-  <main class="layout">
-    <!-- Chat -->
-    <section class="panel chat" aria-label="Chat">
-      <div class="panel-head">
-        <h2>Chat</h2>
-        <span id="status" class="status" aria-live="polite"></span>
-      </div>
-      <div id="messages" class="messages" role="log" aria-live="polite"></div>
-      <div class="prompts" id="prompts" aria-label="Try one of these">
-        <button type="button" data-prompt="Hi!">Hi!</button>
-        <button type="button" data-prompt="Yes please">Yes please</button>
-        <button type="button" data-prompt="What should I have?">What should I have?</button>
-        <button type="button" data-prompt="My usual, please">My usual</button>
-        <button type="button" data-prompt="Same as last time">Same as last time</button>
-        <button type="button" data-prompt="What did I order before?">What did I order before?</button>
-        <button type="button" data-prompt="What goes with it?">What goes with it?</button>
-        <button type="button" data-prompt="Checkout">Checkout</button>
-        <button type="button" data-prompt="Confirm">Confirm</button>
-      </div>
-      <form id="composer" class="composer" autocomplete="off">
-        <label class="sr-only" for="input">Message</label>
-        <input id="input" name="message" maxlength="500" placeholder="Ask for the menu, order something, ask what goes with it…" required>
-        <button class="btn btn-primary" type="submit" id="send">Send</button>
-      </form>
-    </section>
-
-    <!-- Order -->
-    <section class="panel order" aria-label="Order and agents">
-      <div class="panel-head">
-        <div class="tabs" role="tablist">
-          <button role="tab" class="tab active" aria-selected="true" data-tab="order-view">Order</button>
-          <button role="tab" class="tab" aria-selected="false" data-tab="history-view">History</button>
-          <button role="tab" class="tab" aria-selected="false" data-tab="menu-view">Menu</button>
-        </div>
-        <span class="hint">updates live from session state</span>
-      </div>
-
-      <div id="order-view" class="tab-body">
-        <div class="card">
-          <h3>Agents</h3>
-          <div id="agent-map" class="agent-map" aria-label="Agent tree"></div>
-        </div>
-
-        <div class="card guest">
-          <h3>Guest</h3>
-          <dl>
-            <div><dt>Name</dt><dd id="guest-name">–</dd></div>
-            <div><dt>Taste</dt><dd id="guest-taste">–</dd></div>
-            <div><dt>Status</dt><dd><span id="order-status" class="pill">open</span></dd></div>
-          </dl>
-          <div id="habits" class="habits"></div>
-        </div>
-
-        <div class="card">
-          <h3>Your order</h3>
-          <ul id="cart" class="cart"></ul>
-          <div class="total"><span>Total</span><strong id="cart-total">$0.00</strong></div>
-          <div id="placed-banner" class="placed-banner" hidden></div>
-        </div>
-
-        <div class="card">
-          <h3>Suggested <span class="muted">by recommender_agent</span></h3>
-          <ul id="suggested" class="suggested"><li class="empty">Ask “what goes with it?”</li></ul>
-        </div>
-      </div>
-
-      <div id="history-view" class="tab-body" hidden>
-        <div class="card">
-          <h3>Usual orders <span class="muted">by time of day</span></h3>
-          <ul id="usuals" class="usuals"></ul>
-        </div>
-        <div class="card">
-          <h3>Past orders</h3>
-          <ul id="past-orders" class="past-orders"></ul>
-        </div>
-      </div>
-
-      <div id="menu-view" class="tab-body" hidden>
-        <div id="menu" class="menu"></div>
-      </div>
-    </section>
-
-    <!-- Trace -->
-    <section class="panel trace" aria-label="Agent trace">
-      <div class="panel-head">
-        <h2>Agent trace</h2>
-        <label class="toggle"><input type="checkbox" id="show-state"> state</label>
-      </div>
-      <ol id="trace" class="trace-list">
-        <li class="trace-empty">Every handoff, tool call and state change shows up here as it happens.</li>
-      </ol>
-      <pre id="state-json" class="state-json" hidden></pre>
-    </section>
-  </main>
-
-  <footer class="foot">
-    Built with <a href="https://google.github.io/adk-docs/" target="_blank" rel="noopener">Google Agent Development Kit</a>.
-    cafe_host greets with the time, weather and your usual · menu_agent manages the order ·
-    recommender_agent suggests · checkout_agent closes and saves to your history.
-  </footer>
+    <div class="voice-controls">
+      <button class="round-btn" data-close="voice" data-then="chat" aria-label="Type instead"><svg><use href="#i-keyboard"/></svg></button>
+      <button class="mic-btn" id="mic-btn" aria-label="Start listening"><svg><use href="#i-mic"/></svg></button>
+      <button class="round-btn" id="speak-toggle" aria-pressed="true" aria-label="Read replies aloud" title="Read replies aloud"><svg><use href="#i-speaker"/></svg></button>
+    </div>
+  </div>
 
   <script src="/static/app.js"></script>
 </body>

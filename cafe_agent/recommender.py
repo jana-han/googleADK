@@ -7,15 +7,17 @@ few with the reason that scored highest. Signals:
     items they have ordered before             (order history)
     what suits the time of day                 (context: morning, lunch...)
     what suits the weather                     (context: hot, cold, rainy)
+    how they feel today                        (the mood they told the host)
     a missing course, hand-picked pairings, their taste, what they looked at
 
 Swap this for a real model later: the agent only depends on recommend_items()
 returning item, price and reason.
 """
 
-from .menu import CATEGORIES, MENU, PAIRINGS
+from .menu import CATEGORIES, ITEM_MOODS, MENU, MOODS, PAIRINGS, base_item, upgrade_of
 
 W_USUAL = 3.5  # in the guest's usual order for this time of day
+W_MOOD = 4.5  # suits how the guest said they feel today
 W_MISSING_COURSE = 3.0  # the order has food but no drink / side
 W_PAIRING = 2.5  # a hand-picked pairing with something in the order
 W_WEATHER = 2.0  # warming when cold or wet, refreshing when hot
@@ -26,10 +28,11 @@ W_FAVOURITE = 1.0  # ordered before, at any time
 W_COOLING = 1.0  # a cooling drink when the order is spicy
 W_STARTER = 1.0  # nothing to eat yet: lead with food...
 W_MEAL_STARTER = 2.5  # ...and lead harder at mealtimes
-P_WRONG_WEATHER = -1.5  # a hot drink on a hot day, an iced one in the cold
+P_WRONG_WEATHER = -3.0  # a hot drink on a hot day, an iced one in the cold
 P_WRONG_TIME_FOOD = -2.5  # a burger at breakfast
 P_WRONG_TIME_DRINK = -1.0  # a cola at breakfast
 P_SECOND_DRINK = -2.5  # they already have a drink
+P_SECOND_MAIN = -3.0  # they already have something to eat
 
 COURSE_REASON = {
     "sides": "every main needs a side",
@@ -82,6 +85,7 @@ def recommend_items(
     context: dict | None = None,
     habits: dict | None = None,
     limit: int = 3,
+    mood: str = "",
 ) -> list[dict]:
     """focus is an item the guest asked about ("what goes with the fries?");
     it is treated as if it were in the order. context is the session's
@@ -91,18 +95,26 @@ def recommend_items(
     habits = habits or {}
     period = context.get("period", "")
     weather = context.get("weather") or {}
-    usual = (habits.get("usual") or {}).get("items", {})
+    # Upgraded lines ("Flat White (Large)") count as their menu item.
     usual_meta = habits.get("usual") or {}
-    favourites = {f["item"]: f["times"] for f in habits.get("favourites", [])}
+    usual = {base_item(i): q for i, q in usual_meta.get("items", {}).items()}
+    usual_counts = {base_item(i): n for i, n in usual_meta.get("counts", {}).items()}
+    favourites: dict[str, int] = {}
+    for f in habits.get("favourites", []):
+        favourites[base_item(f["item"])] = favourites.get(base_item(f["item"]), 0) + f["times"]
 
-    in_cart = set(cart) | ({focus} if focus in MENU else set())
+    in_cart = {base_item(i) for i in cart} | ({focus} if focus in MENU else set())
     have = {MENU[i]["category"] for i in in_cart if i in MENU}
+    covered = set()  # a meal comes with fries and a drink
+    for line in cart:
+        covered |= set((upgrade_of(line) or {}).get("includes", []))
+    have |= covered
     has_food = bool(have & set(FOOD))
     spicy_order = any("spicy" in MENU[i]["tags"] for i in in_cart if i in MENU)
 
     scored = []
     for item, info in MENU.items():
-        if item in in_cart:
+        if item in in_cart or info["category"] in covered:
             continue
         # A vegetarian guest never gets meat suggested.
         if taste == "vegetarian" and "vegetarian" not in info["tags"]:
@@ -113,7 +125,7 @@ def recommend_items(
         fits_period = period in info.get("best_for", [])
 
         if item in usual:
-            n = usual_meta.get("counts", {}).get(item, usual_meta["times"])
+            n = usual_counts.get(item, usual_meta["times"])
             signals.append((W_USUAL, f"your usual {period} order ({n} of your last {usual_meta['out_of']})"))
         elif item in favourites:
             signals.append((W_FAVOURITE, f"you've had it {_times(favourites[item])} before"))
@@ -130,7 +142,7 @@ def recommend_items(
             signals.append((W_MISSING_COURSE, COURSE_REASON["desserts"]))
         for ordered in in_cart:
             reason = PAIRINGS.get(ordered, {}).get(item)
-            if reason:
+            if reason and cat not in covered:
                 signals.append((W_PAIRING, f"{reason} (pairs with the {ordered})"))
         if fits_period:
             signals.append((W_PERIOD, PERIOD_PHRASE[period]))
@@ -140,6 +152,8 @@ def recommend_items(
         # (vegetarian is already a filter above, so it adds no score)
         if taste and taste != "vegetarian" and taste in info["tags"]:
             signals.append((W_TASTE, TASTE_REASON.get(taste, f"you said you like {taste}")))
+        if mood in ITEM_MOODS.get(item, []):
+            signals.append((W_MOOD, MOODS[mood]["reason"]))
         if item in viewed:
             signals.append((W_VIEWED, "you asked about it earlier"))
         if spicy_order and "cooling" in info["tags"]:
@@ -149,10 +163,15 @@ def recommend_items(
         if not positive:
             continue
         # Something that does not suit the time of day needs a strong reason.
-        if period and not fits_period and item not in usual:
+        wanted = item in usual or mood in ITEM_MOODS.get(item, []) or (
+            cat == "desserts" and {"mains", "sides", "drinks"} <= have
+        )
+        if period and not fits_period and not wanted:
             signals.append((P_WRONG_TIME_DRINK if cat == "drinks" else P_WRONG_TIME_FOOD, ""))
         if cat == "drinks" and "drinks" in have and item not in usual:
             signals.append((P_SECOND_DRINK, ""))
+        if cat == "mains" and has_food and item not in usual:
+            signals.append((P_SECOND_MAIN, ""))
         score = sum(w for w, _ in signals)
         if score <= 0:
             continue
