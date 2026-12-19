@@ -36,6 +36,10 @@ HOST, MENU_AGENT, RECOMMENDER, CHECKOUT = (
 )
 TOOL_OWNER = {
     "save_profile": HOST,
+    "get_guest_context": HOST,
+    "get_past_orders": HOST,
+    "order_usual": MENU_AGENT,
+    "reorder_last": MENU_AGENT,
     "show_menu": MENU_AGENT,
     "describe_item": MENU_AGENT,
     "add_item": MENU_AGENT,
@@ -76,8 +80,27 @@ RE = {
         re.I,
     ),
     "recommend": re.compile(
+        r"something (?:warm|warming|hot|cold|cool|refreshing|light|sweet)|"
         r"go(?:es)? (?:well )?with|\brecommend|\bsuggest|\bpair|what else|anything else|"
         r"what should i (?:get|have|add|order)|surprise me|your (?:pick|favourite|favorite)",
+        re.I,
+    ),
+    "usual": re.compile(
+        r"\b(?:the|my) usual\b|\busual (?:order|please)\b|same as (?:always|usual)", re.I
+    ),
+    "reorder": re.compile(
+        r"same as last time|same again|\b(?:repeat|reorder)\b|order (?:it |that )?again|"
+        r"last order again|what i had last time",
+        re.I,
+    ),
+    "history": re.compile(
+        r"what did i (?:order|have|get)|past orders|order history|\bmy (?:last |previous |past )?orders\b|"
+        r"previous orders|what have i (?:ordered|had)",
+        re.I,
+    ),
+    "about_me": re.compile(
+        r"what(?:'s| is) my usual|what do i usually|\bweather\b|how(?:'s| is) it outside|"
+        r"is it (?:hot|cold|raining|sunny)",
         re.I,
     ),
     "checkout": re.compile(
@@ -129,6 +152,14 @@ CATEGORY_WORDS = {
 }
 
 
+PERIOD_WORDS = {
+    "morning": "in the morning",
+    "lunch": "at lunch",
+    "afternoon": "in the afternoon",
+    "evening": "in the evening",
+}
+
+
 @dataclass
 class Action:
     tool: str
@@ -147,6 +178,7 @@ class Turn:
     history_text: list[str] = field(default_factory=list)  # before the message
     last_agent_text: str = ""  # what an agent last said before the message
     prev_guest_message: str = ""  # the guest's message before this one
+    first_message: bool = False  # the first thing the guest said this session
     own_calls: list[tuple[str, dict]] = field(default_factory=list)
     own_results: list[tuple[str, dict]] = field(default_factory=list)
     calls_this_turn: int = 0  # tool calls by any agent, not counting transfers
@@ -179,6 +211,7 @@ def read_turn(contents: list[types.Content]) -> Turn:
     if last < 0:
         return turn
     turn.message = " ".join(p.text for p in contents[last].parts if p.text)
+    turn.first_message = not any(_is_guest_message(c) for c in contents[:last])
 
     for content in contents[:last]:
         if _is_guest_message(content):
@@ -301,6 +334,11 @@ def parse_actions(turn: Turn) -> list[Action]:
         actions.append(Action("save_profile", {"name": name.title(), "taste": taste}))
 
     confirm_pending = "confirm" in turn.last_agent_text.lower()
+    usual_offered = "would you like your usual" in turn.last_agent_text.lower()
+
+    # The host looks up the time, weather and the guest's habits first thing.
+    if turn.first_message:
+        actions.insert(0, Action("get_guest_context"))
 
     # An answer to "Did you mean the X or the Y?", such as "the classic one".
     options = [i for _, i in find_items(turn.last_agent_text)]
@@ -319,6 +357,22 @@ def parse_actions(turn: Turn) -> list[Action]:
         items = find_items(clause)
         if RE["confirm"].search(clause) and confirm_pending and not items:
             actions.append(Action("place_order"))
+            continue
+        if RE["confirm"].search(clause) and usual_offered and not items:
+            actions.append(Action("order_usual"))
+            continue
+        if RE["history"].search(clause):
+            actions.append(Action("get_past_orders", {"limit": 5}))
+            continue
+        if RE["about_me"].search(clause):
+            if not any(a.tool == "get_guest_context" for a in actions):
+                actions.append(Action("get_guest_context"))
+            continue
+        if RE["usual"].search(clause):
+            actions.append(Action("order_usual"))
+            continue
+        if RE["reorder"].search(clause):
+            actions.append(Action("reorder_last"))
             continue
         offered = "shall i add it" in turn.last_agent_text.lower()
         if RE["confirm"].search(clause) and offered and not items:
@@ -399,17 +453,95 @@ def _not_found(r: dict) -> str:
     return f"Sorry, we don't have \"{r.get('item')}\". Ask for the menu to see what we do have."
 
 
+def _items_phrase(items: dict) -> str:
+    parts = [f"{q} × {i}" for i, q in items.items()]
+    return parts[0] if len(parts) == 1 else ", ".join(parts[:-1]) + " and " + parts[-1]
+
+
+def _guest_context_reply(r: dict, results: list, final: bool) -> list[str]:
+    lines = []
+    name = r.get("name") or ""
+    gave_name = any(n == "save_profile" and x.get("new_name") for n, x in results)
+    if gave_name and not name:
+        name = next(x["name"] for n, x in results if n == "save_profile" and x.get("new_name"))
+        lines.append(f"{r['greeting']}, {name}! Welcome to Corner Café.")
+    elif name and r.get("returning"):
+        lines.append(f"{r['greeting']}, {name}! Welcome back to Corner Café.")
+    elif name:
+        lines.append(f"{r['greeting']}, {name}!")
+    else:
+        lines.append(f"{r['greeting']}, and welcome to Corner Café!")
+    weather, feel = r.get("weather"), r.get("weather_feel")
+    if weather:
+        mood = {
+            "cold": ", a good day for something warm.",
+            "hot": ", perfect for something cold.",
+        }.get(feel, ".")
+        if r.get("weather_wet") and feel != "hot":
+            mood = ", a good day for something warm."
+        lines.append(f"It's {weather} out{mood}")
+    usual = r.get("usual_now")
+    if usual:
+        lines.append(
+            f"Your usual {usual['period']} order is {_items_phrase(usual['items'])} "
+            f"({money(usual['total'])}). Would you like your usual?"
+        )
+    elif r.get("last_order"):
+        last = r["last_order"]
+        lines.append(f"Last time ({last['weekday']} {last['period']}) you had {_items_phrase(last['items'])}.")
+    if not name and not gave_name:
+        lines.append("What's your name, and do you have a taste preference, like spicy or vegetarian?")
+    elif final and not usual and not gave_name:
+        lines.append(f"Would you like to see the menu, or shall I suggest something for this {r['period']}?")
+    return lines
+
+
 def _reply_for(results: list[tuple[str, dict]], final: bool, system: str) -> str:
     lines: list[str] = []
     cart_changed = False
     total = None
     for name, r in results:
         status = r.get("status")
-        if name == "save_profile":
-            who = r.get("name")
-            if r.get("new_name"):
-                lines.append(f"Nice to meet you, {who}!")
+        if name == "get_guest_context":
+            lines.extend(_guest_context_reply(r, results, final))
+        elif name == "get_past_orders":
+            if status == "ok":
+                lines.append("Your recent orders:")
+                lines.extend(
+                    f"- {o['day']}, {o['period']}: {_items_phrase(o['items'])} · {money(o['total'])}"
+                    for o in r["orders"]
+                )
             else:
+                lines.append("I don't have any past orders for you yet.")
+        elif name == "order_usual":
+            if status == "added":
+                cart_changed, total = True, r["cart_total"]
+                lines.append(f"Added your usual {r['period']} order: {_items_phrase(r['items'])}.")
+            elif status == "no_usual":
+                lines.append(f"You don't have a usual {r['period']} order yet.")
+                other = r.get("usual_at_other_times") or {}
+                if other:
+                    lines.append(
+                        "You usually have "
+                        + "; ".join(f"{_items_phrase(i)} {PERIOD_WORDS[p]}" for p, i in other.items())
+                        + "."
+                    )
+            else:
+                lines.append("Your order has already been placed, so I can't change it.")
+        elif name == "reorder_last":
+            if status == "added":
+                cart_changed, total = True, r["cart_total"]
+                lines.append(f"Added the same as last time ({r['from']}): {_items_phrase(r['items'])}.")
+            elif status == "none":
+                lines.append("I don't have a past order for you yet.")
+            else:
+                lines.append("Your order has already been placed, so I can't change it.")
+        elif name == "save_profile":
+            who = r.get("name")
+            greeted = any(n == "get_guest_context" for n, _ in results)
+            if r.get("new_name") and not greeted:
+                lines.append(f"Nice to meet you, {who}!")
+            elif not greeted:
                 lines.append("Got it.")
             if r.get("taste") == "spicy":
                 lines.append("I've noted that you like spicy food.")
@@ -490,6 +622,8 @@ def _reply_for(results: list[tuple[str, dict]], final: bool, system: str) -> str
         lines.append("Shall I add it to your order?")
     if final and results and results[-1][0] == "save_profile":
         lines.append("Would you like to see the menu, or shall I suggest something?")
+    if final and cart_changed is False and results and results[-1][0] == "get_past_orders":
+        lines.append("Say \"same as last time\" to order your last one again.")
     return "\n".join(lines)
 
 

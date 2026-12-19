@@ -6,6 +6,7 @@ pin down the plumbing: agent transfer, tool execution, shared state and
 """
 
 import asyncio
+from datetime import datetime
 from typing import Any
 
 import pytest
@@ -14,6 +15,9 @@ from google.adk.runners import InMemoryRunner
 from google.genai import types
 
 from cafe_agent import agent as cafe
+from cafe_agent.context import build_context, preset_weather
+
+LUNCH_MILD = build_context(datetime(2026, 12, 19, 12, 30), preset_weather("mild"))
 
 AGENTS = [cafe.root_agent, cafe.menu_agent, cafe.recommender_agent, cafe.checkout_agent]
 
@@ -46,18 +50,24 @@ def restore_models():
         agent.model = model
 
 
-async def run(messages: list[str]) -> tuple[dict, list[tuple[str, str]]]:
+async def run(
+    messages: list[str], user_id: str = "u1", context: dict = LUNCH_MILD
+) -> tuple[dict, list[tuple[str, str]]]:
+    """Runs a conversation at a fixed time and weather, so results don't
+    depend on when the tests run."""
     runner = InMemoryRunner(agent=cafe.root_agent, app_name="test_app")
-    session = await runner.session_service.create_session(app_name="test_app", user_id="u1")
+    session = await runner.session_service.create_session(
+        app_name="test_app", user_id=user_id, state={"context": context}
+    )
     replies = []
     for text in messages:
         msg = types.Content(role="user", parts=[types.Part(text=text)])
-        async for event in runner.run_async(user_id="u1", session_id=session.id, new_message=msg):
+        async for event in runner.run_async(user_id=user_id, session_id=session.id, new_message=msg):
             for part in (event.content.parts if event.content else None) or []:
                 if part.text:
                     replies.append((event.author, part.text))
     session = await runner.session_service.get_session(
-        app_name="test_app", user_id="u1", session_id=session.id
+        app_name="test_app", user_id=user_id, session_id=session.id
     )
     return dict(session.state), replies
 
@@ -80,7 +90,7 @@ def test_scripted_flow_through_all_four_agents():
     cafe.root_agent.model, cafe.menu_agent.model = host, menu
     cafe.recommender_agent.model, cafe.checkout_agent.model = rec, checkout
 
-    state, replies = asyncio.run(run(["Hi, I'm Priya. A spicy burger please."]))
+    state, replies = asyncio.run(run(["Hi, I'm Priya. A spicy burger please."], user_id="u-scripted"))
 
     assert state["name"] == "Priya" and state["taste"] == "spicy"
     assert state["viewed"] == ["Spicy Chicken Burger"]
@@ -102,7 +112,7 @@ def test_checkout_before_anything_else_does_not_crash():
     checkout = ScriptedLlm(script=[call("review_order"), say("Your order is empty.")])
     cafe.checkout_agent.model = checkout
 
-    state, replies = asyncio.run(run(["Checkout"]))
+    state, replies = asyncio.run(run(["Checkout"], user_id="u-empty"))
 
     assert replies[-1] == ("checkout_agent", "Your order is empty.")
     assert state["cart"] == {} and state["order_status"] == "open"

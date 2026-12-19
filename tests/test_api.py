@@ -28,7 +28,7 @@ def test_info_and_menu(client):
         "menu_agent", "recommender_agent", "checkout_agent"
     ]
     menu = client.get("/api/menu").json()
-    assert set(menu["categories"]) == {"mains", "sides", "drinks", "desserts"}
+    assert set(menu["categories"]) == {"breakfast", "mains", "sides", "drinks", "desserts"}
     assert "aliases" not in menu["categories"]["mains"][0]
 
 
@@ -47,7 +47,11 @@ def test_chat_streams_handoffs_tools_and_state(client):
         k: v for k, v in events[types.index("transfer")].items() if k != "ms"
     }
     calls = [(e["agent"], e["name"]) for e in events if e["type"] == "tool_call"]
-    assert calls == [("cafe_host", "save_profile"), ("menu_agent", "add_item")]
+    assert calls == [
+        ("cafe_host", "get_guest_context"),
+        ("cafe_host", "save_profile"),
+        ("menu_agent", "add_item"),
+    ]
     state_events = [e for e in events if e["type"] == "state"]
     assert ["cart", "cart_total"] in [e["changed"] for e in state_events]
     assert events[-1]["state"]["cart"] == {"Fries": 2}

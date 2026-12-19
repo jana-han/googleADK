@@ -64,7 +64,7 @@ def test_save_profile_normalizes_taste(ctx):
 
 def test_show_menu_filters_by_category():
     assert list(tools.show_menu("drinks")["menu"]) == ["drinks"]
-    assert len(tools.show_menu("")["menu"]) == 4
+    assert len(tools.show_menu("")["menu"]) == 5
 
 
 def test_checkout_needs_review_then_places(ctx):

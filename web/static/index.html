@@ -14,7 +14,7 @@
       <span class="logo" aria-hidden="true">CC</span>
       <div>
         <h1>Corner Café</h1>
-        <p class="tagline">Four Google ADK agents, one shared session. Watch them take your order.</p>
+        <p class="tagline">Four Google ADK agents that know the time, the weather and your usual order.</p>
       </div>
     </div>
     <div class="topbar-actions">
@@ -22,6 +22,26 @@
       <button id="new-session" class="btn btn-ghost" type="button">New session</button>
     </div>
   </header>
+
+  <section class="contextbar" aria-label="Who is ordering, when, and the weather">
+    <label class="ctl">Guest
+      <select id="guest-select"></select>
+    </label>
+    <label class="ctl">Time
+      <select id="time-select">
+        <option value="">Now</option>
+        <option value="08:30">08:30 · breakfast</option>
+        <option value="12:30">12:30 · lunch</option>
+        <option value="16:00">16:00 · afternoon</option>
+        <option value="19:30">19:30 · evening</option>
+      </select>
+    </label>
+    <label class="ctl">Weather
+      <select id="weather-select"><option value="">Live at the café</option></select>
+    </label>
+    <div id="context-now" class="context-now" aria-live="polite"></div>
+    <span class="ctx-hint">Change these to see the greeting and suggestions change.</span>
+  </section>
 
   <main class="layout">
     <!-- Chat -->
@@ -32,10 +52,13 @@
       </div>
       <div id="messages" class="messages" role="log" aria-live="polite"></div>
       <div class="prompts" id="prompts" aria-label="Try one of these">
-        <button type="button" data-prompt="Hi, I'm Priya and I like spicy food. What do you have?">Hi, I'm Priya, I like spicy food</button>
-        <button type="button" data-prompt="Tell me about the Spicy Chicken Burger, then add it">Tell me about the spicy burger, then add it</button>
+        <button type="button" data-prompt="Hi!">Hi!</button>
+        <button type="button" data-prompt="Yes please">Yes please</button>
+        <button type="button" data-prompt="What should I have?">What should I have?</button>
+        <button type="button" data-prompt="My usual, please">My usual</button>
+        <button type="button" data-prompt="Same as last time">Same as last time</button>
+        <button type="button" data-prompt="What did I order before?">What did I order before?</button>
         <button type="button" data-prompt="What goes with it?">What goes with it?</button>
-        <button type="button" data-prompt="Add two Peri-Peri Fries and a Mango Lassi">Add two peri-peri fries and a lassi</button>
         <button type="button" data-prompt="Checkout">Checkout</button>
         <button type="button" data-prompt="Confirm">Confirm</button>
       </div>
@@ -51,6 +74,7 @@
       <div class="panel-head">
         <div class="tabs" role="tablist">
           <button role="tab" class="tab active" aria-selected="true" data-tab="order-view">Order</button>
+          <button role="tab" class="tab" aria-selected="false" data-tab="history-view">History</button>
           <button role="tab" class="tab" aria-selected="false" data-tab="menu-view">Menu</button>
         </div>
         <span class="hint">updates live from session state</span>
@@ -69,6 +93,7 @@
             <div><dt>Taste</dt><dd id="guest-taste">–</dd></div>
             <div><dt>Status</dt><dd><span id="order-status" class="pill">open</span></dd></div>
           </dl>
+          <div id="habits" class="habits"></div>
         </div>
 
         <div class="card">
@@ -81,6 +106,17 @@
         <div class="card">
           <h3>Suggested <span class="muted">by recommender_agent</span></h3>
           <ul id="suggested" class="suggested"><li class="empty">Ask “what goes with it?”</li></ul>
+        </div>
+      </div>
+
+      <div id="history-view" class="tab-body" hidden>
+        <div class="card">
+          <h3>Usual orders <span class="muted">by time of day</span></h3>
+          <ul id="usuals" class="usuals"></ul>
+        </div>
+        <div class="card">
+          <h3>Past orders</h3>
+          <ul id="past-orders" class="past-orders"></ul>
         </div>
       </div>
 
@@ -104,7 +140,8 @@
 
   <footer class="foot">
     Built with <a href="https://google.github.io/adk-docs/" target="_blank" rel="noopener">Google Agent Development Kit</a>.
-    cafe_host routes · menu_agent manages the order · recommender_agent suggests · checkout_agent closes.
+    cafe_host greets with the time, weather and your usual · menu_agent manages the order ·
+    recommender_agent suggests · checkout_agent closes and saves to your history.
   </footer>
 
   <script src="/static/app.js"></script>

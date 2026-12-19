@@ -1,9 +1,10 @@
 """Corner Café: a multi-agent ordering assistant built with Google ADK.
 
-    cafe_host (root)          greets, saves the profile, routes
-    ├── menu_agent            show_menu, describe_item, add_item, remove_item
-    ├── recommender_agent     recommend
-    └── checkout_agent        review_order, place_order
+    cafe_host (root)          get_guest_context, save_profile, get_past_orders
+    ├── menu_agent            show_menu, describe_item, add_item, remove_item,
+    │                         order_usual, reorder_last
+    ├── recommender_agent     recommend (time, weather and history aware)
+    └── checkout_agent        review_order, place_order (saves to history)
 
 All four share one session state. ADK looks for the variable `root_agent`.
 """
@@ -15,6 +16,10 @@ from google.adk.agents import LlmAgent
 from .tools import (
     add_item,
     describe_item,
+    get_guest_context,
+    get_past_orders,
+    order_usual,
+    reorder_last,
     init_state,
     place_order,
     recommend,
@@ -57,8 +62,10 @@ SHARED_RULES = (
     "returned; never invent items, prices or discounts. If the guest asks for "
     "something another specialist handles, transfer to that agent straight away "
     "without asking. Specialists: menu_agent (menu, item questions, adding and "
-    "removing items), recommender_agent (what goes well, suggestions), "
-    "checkout_agent (reviewing and placing the order)."
+    "removing items, the guest's usual, same as last time), recommender_agent "
+    "(what goes well, what to have, suggestions), checkout_agent (reviewing and "
+    "placing the order).\n"
+    "Right now: {context?}"
 )
 
 menu_agent = LlmAgent(
@@ -75,22 +82,29 @@ menu_agent = LlmAgent(
         "- When the guest asks about an item call describe_item.\n"
         "- When they choose items call add_item once per item, with the "
         "quantity they said (default 1). To take something off call remove_item.\n"
+        "- For \"the usual\" call order_usual; for \"same as last time\" call "
+        "reorder_last. If there is no usual at this time of day, say so and "
+        "mention what they usually have at other times.\n"
         "- After changing the order, say what changed and the new total, then "
         "offer suggestions or checkout.\n"
         "Current order: {cart?}  Total: {cart_total?}"
     ),
-    tools=[show_menu, describe_item, add_item, remove_item],
+    tools=[show_menu, describe_item, add_item, remove_item, order_usual, reorder_last],
 )
 
 recommender_agent = LlmAgent(
     name="recommender_agent",
     model=_model("recommender_agent"),
-    description="Suggests items that go well with the order, with a reason for each.",
+    description=(
+        "Suggests what to have, based on the time of day, the weather, the "
+        "guest's usual orders and what is already in the order."
+    ),
     instruction=(
         f"{SHARED_RULES}\n\n"
         "You make suggestions. Always call recommend (pass the item if the guest "
         "asked what goes with a specific one, otherwise an empty string), then present each "
-        "suggestion with its price and its reason in a few words. Never suggest "
+        "suggestion with its price and its reason in a few words (the reasons "
+        "already cover the weather, the time of day and the guest's habits). Never suggest "
         "anything recommend did not return. If the guest wants one, transfer to "
         "menu_agent to add it.\n"
         "Guest taste preference: {taste?}"
@@ -125,13 +139,20 @@ root_agent = LlmAgent(
     description="Front of house for Corner Café: greets guests and routes requests.",
     instruction=(
         f"{SHARED_RULES}\n\n"
-        "You are the host. Greet the guest and ask for their name and any taste "
-        "preference (for example spicy or vegetarian). When they share either, "
-        "call save_profile. Then transfer to the right specialist for what they "
-        "asked. Never take orders or suggest items yourself.\n"
+        "You are the host.\n"
+        "- On the guest's first message, call get_guest_context. Greet them for "
+        "the time of day and mention the weather in a few words. If they are "
+        "returning, welcome them back by name, and if they have a usual order "
+        "at this time of day, name it and ask if they want it. If they are new, "
+        "ask for their name and any taste preference (for example spicy or "
+        "vegetarian).\n"
+        "- When they share a name or taste, call save_profile.\n"
+        "- When they ask what they ordered before, call get_past_orders.\n"
+        "- For anything else, transfer to the right specialist. Never add items "
+        "or suggest items yourself.\n"
         "Guest name so far: {name?}"
     ),
-    tools=[save_profile],
+    tools=[get_guest_context, save_profile, get_past_orders],
     sub_agents=[menu_agent, recommender_agent, checkout_agent],
     before_agent_callback=init_state,
 )

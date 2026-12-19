@@ -22,6 +22,13 @@ const els = {
   guestTaste: $("#guest-taste"),
   orderStatus: $("#order-status"),
   menu: $("#menu"),
+  guestSelect: $("#guest-select"),
+  timeSelect: $("#time-select"),
+  weatherSelect: $("#weather-select"),
+  contextNow: $("#context-now"),
+  habits: $("#habits"),
+  usuals: $("#usuals"),
+  pastOrders: $("#past-orders"),
 };
 
 const AGENT_LABEL = {
@@ -37,6 +44,86 @@ let currency = "$";
 let lastCart = {};
 let callCounts = {};
 let turnCount = 0;
+let currentContext = null;
+let lastPlacedId = "";
+
+// ---------------------------------------------------------------- who, when, weather
+
+function guestId() {
+  const chosen = els.guestSelect.value;
+  if (chosen && chosen !== "self") return chosen;
+  let id = localStorage.getItem("cafe_guest_id");
+  if (!id) {
+    id = "guest-" + Math.random().toString(36).slice(2, 10);
+    localStorage.setItem("cafe_guest_id", id);
+  }
+  return id;
+}
+
+function contextChoice() {
+  return {
+    time: els.timeSelect.value || null,
+    weather: els.weatherSelect.value || null,
+    tz: Intl.DateTimeFormat().resolvedOptions().timeZone || null,
+  };
+}
+
+const PERIOD_LABEL = { morning: "Breakfast", lunch: "Lunch", afternoon: "Afternoon", evening: "Evening" };
+
+function renderContext(ctx) {
+  if (!ctx) return;
+  currentContext = ctx;
+  const w = ctx.weather || {};
+  const weather = w.summary
+    ? `<span class="ctx-pill ${w.feel === "cold" || w.wet ? "cold" : w.feel === "hot" ? "hot" : ""}" title="${w.source === "live" ? "Live weather at the café" : "Simulated weather"}">${escapeHtml(w.summary)}</span>`
+    : `<span class="ctx-pill" title="Live weather could not be loaded">Weather unavailable</span>`;
+  els.contextNow.innerHTML =
+    `<span class="ctx-pill"><strong>${escapeHtml(ctx.weekday)} ${escapeHtml(ctx.time)}</strong></span>` +
+    `<span class="ctx-pill">${escapeHtml(PERIOD_LABEL[ctx.period] || ctx.period)}</span>` + weather;
+}
+
+async function previewContext() {
+  const q = new URLSearchParams(Object.entries(contextChoice()).filter(([, v]) => v));
+  renderContext(await (await fetch(`/api/context?${q}`)).json());
+  if (currentContext) loadHistory();
+}
+
+const itemsText = (items) => Object.entries(items).map(([i, q]) => `${q} × ${i}`).join(", ");
+
+async function loadHistory() {
+  const period = currentContext ? currentContext.period : "";
+  const res = await fetch(`/api/history?user_id=${encodeURIComponent(guestId())}&period=${period}`);
+  if (!res.ok) return;
+  const { orders, insights } = await res.json();
+  const usual = insights.usual;
+  const last = insights.last_order;
+  const placed = els.orderStatus.textContent === "placed";
+  const bits = [];
+  if (!insights.visits) {
+    bits.push(`<div class="new">New guest: no history yet. Place an order and it will be remembered for next time.</div>`);
+  }
+  if (usual) {
+    bits.push(`<div class="habit"><span class="what"><span class="label">Usual ${escapeHtml(PERIOD_LABEL[usual.period] || usual.period)} order · ${usual.times} of last ${usual.out_of}</span>${escapeHtml(itemsText(usual.items))} · ${money(usual.total)}</span>
+      ${placed ? "" : `<button class="habit-btn" data-say="My usual, please">Order my usual</button>`}</div>`);
+  } else if (insights.visits) {
+    bits.push(`<div class="new">No usual ${escapeHtml((PERIOD_LABEL[period] || period).toLowerCase())} order yet.</div>`);
+  }
+  if (last) {
+    bits.push(`<div class="habit"><span class="what"><span class="label">Last order · ${escapeHtml(last.weekday)} ${escapeHtml(last.period)}</span>${escapeHtml(itemsText(last.items))} · ${money(last.total)}</span>
+      ${placed ? "" : `<button class="habit-btn" data-say="Same as last time">Same again</button>`}</div>`);
+  }
+  els.habits.innerHTML = bits.join("");
+
+  els.usuals.innerHTML = Object.entries(insights.usual_by_period)
+    .map(([p, u]) => `<li class="${p === period ? "now" : ""}"><span class="period">${escapeHtml(PERIOD_LABEL[p])}</span>${u ? `${escapeHtml(itemsText(u.items))} <span class="muted">· ${u.times} of ${u.out_of}</span>` : `<span class="muted">not yet</span>`}</li>`)
+    .join("");
+  els.pastOrders.innerHTML = orders.length
+    ? orders
+        .map((o) => `<li><div class="when"><span>${escapeHtml(o.weekday)} ${escapeHtml(o.placed_at.slice(5, 10))} · ${escapeHtml(o.placed_at.slice(11))} · ${escapeHtml(o.period)}</span><span>${escapeHtml(o.weather || "")}</span></div>
+          <div class="items">${escapeHtml(itemsText(o.items))} · ${money(o.total)}</div></li>`)
+        .join("")
+    : `<li class="empty">No past orders yet.</li>`;
+}
 
 // ---------------------------------------------------------------- helpers
 
@@ -111,7 +198,8 @@ function addMessage(kind, text, agent) {
 
 function welcome() {
   els.messages.innerHTML = `<div class="welcome">
-    <strong>Welcome to Corner Café.</strong> Order the way you'd talk to a waiter, or tap a suggestion below.
+    <strong>Welcome to Corner Café.</strong> Say “Hi!” to be greeted with the weather and your usual order, or tap a suggestion below.
+    Switch the guest, time and weather above to see the agents adapt.
     Four agents share this conversation: the <strong>host</strong> greets you and routes, the <strong>menu</strong> agent manages your order,
     the <strong>recommender</strong> suggests pairings, and <strong>checkout</strong> confirms and places it.
     The trace on the right shows every handoff and tool call as it happens.</div>`;
@@ -270,7 +358,11 @@ function traceTurn(message) {
 // ---------------------------------------------------------------- talking to the server
 
 async function newSession() {
-  const res = await fetch("/api/session", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" });
+  const res = await fetch("/api/session", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ user_id: guestId(), ...contextChoice() }),
+  });
   const data = await res.json();
   sessionId = data.session_id;
   lastCart = {};
@@ -281,7 +373,9 @@ async function newSession() {
   els.trace.innerHTML = `<li class="trace-empty">Every handoff, tool call and state change shows up here as it happens.</li>`;
   welcome();
   renderState(data.state);
+  renderContext(data.state.context);
   setActiveAgent("cafe_host");
+  loadHistory();
 }
 
 function handle(evt, turnLi) {
@@ -316,9 +410,13 @@ function handle(evt, turnLi) {
       addMessage("error", evt.message);
       traceItem("error", escapeHtml(evt.message));
       break;
+    case "turn_start":
+      renderContext(evt.context);
+      break;
     case "done":
       if (turnLi) turnLi.querySelector(".ms").textContent = `${evt.ms} ms`;
       renderState(evt.state);
+      loadHistory();
       break;
   }
 }
@@ -335,7 +433,7 @@ async function send(text) {
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ session_id: sessionId, message: text }),
+      body: JSON.stringify({ session_id: sessionId, user_id: guestId(), message: text, ...contextChoice() }),
     });
     if (!res.ok || !res.body) throw new Error(`Server replied ${res.status}`);
     const reader = res.body.getReader();
@@ -382,6 +480,9 @@ document.addEventListener("click", (e) => {
 });
 
 $("#new-session").addEventListener("click", () => !busy && newSession());
+els.guestSelect.addEventListener("change", () => !busy && newSession());
+els.timeSelect.addEventListener("change", previewContext);
+els.weatherSelect.addEventListener("change", previewContext);
 els.showState.addEventListener("change", () => (els.stateJson.hidden = !els.showState.checked));
 
 (async function init() {
@@ -394,6 +495,12 @@ els.showState.addEventListener("change", () => (els.stateJson.hidden = !els.show
       ? "Agents are running on Gemini."
       : "No Gemini key set, so a rule-based stand-in model drives the agents. Everything else is real ADK.";
     renderAgentMap(info.agents);
+    const guests = await (await fetch("/api/guests")).json();
+    els.guestSelect.innerHTML =
+      guests.guests.map((g) => `<option value="${escapeHtml(g.user_id)}" title="${escapeHtml(g.about)}">${escapeHtml(g.name)} · regular</option>`).join("") +
+      `<option value="self">You · new guest</option>`;
+    els.weatherSelect.innerHTML += Object.entries(guests.weather_presets)
+      .map(([k, label]) => `<option value="${escapeHtml(k)}">${escapeHtml(label)}</option>`).join("");
     await loadMenu();
     await newSession();
   } catch (err) {

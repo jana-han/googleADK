@@ -6,6 +6,9 @@ Endpoints:
     GET  /                  the demo page
     GET  /api/info          which model is running, and the agent tree
     GET  /api/menu          the menu, for the menu panel
+    GET  /api/guests        demo guests with order history
+    GET  /api/context       the time of day and weather a turn would use
+    GET  /api/history       a guest's past orders and usual orders
     POST /api/session       start a session -> {session_id, state}
     POST /api/chat          send a message; replies with a stream of
                             Server-Sent Events, one per thing that happens
@@ -14,8 +17,11 @@ Endpoints:
 
 import json
 import os
+import re
 import time
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 from typing import AsyncIterator
 
 from dotenv import load_dotenv
@@ -32,6 +38,13 @@ from google.genai import types  # noqa: E402
 from pydantic import BaseModel, Field  # noqa: E402
 
 from cafe_agent import agent as cafe  # noqa: E402
+from cafe_agent.context import (  # noqa: E402
+    WEATHER_PRESETS,
+    build_context,
+    fetch_live_weather,
+    preset_weather,
+)
+from cafe_agent.history import DEMO_GUESTS, get_store, seed_demo_guests  # noqa: E402
 from cafe_agent.menu import CATEGORIES, CURRENCY, MENU  # noqa: E402
 from cafe_agent.tools import DEFAULT_STATE  # noqa: E402
 
@@ -44,20 +57,48 @@ runner = Runner(app_name=APP_NAME, agent=cafe.root_agent, session_service=sessio
 
 app = FastAPI(title="Corner Café · Google ADK multi-agent demo")
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
+seed_demo_guests(get_store())
+
+USER_ID = r"^[A-Za-z0-9_-]{1,64}$"
+TIME = r"^([01]\d|2[0-3]):[0-5]\d$"
 
 
-class NewSession(BaseModel):
-    user_id: str = Field(default="guest", max_length=64)
+class ContextChoice(BaseModel):
+    """What the page asks for. Empty fields mean: the real time, live weather."""
+
+    time: str | None = Field(default=None, pattern=TIME)  # "12:30" to simulate a time
+    weather: str | None = Field(default=None, max_length=16)  # "live" or a preset name
+    tz: str | None = Field(default=None, max_length=64)  # the browser's time zone
 
 
-class ChatRequest(BaseModel):
+class NewSession(ContextChoice):
+    user_id: str = Field(default="guest", pattern=USER_ID)
+
+
+class ChatRequest(ContextChoice):
     session_id: str
     message: str = Field(min_length=1, max_length=MAX_MESSAGE_CHARS)
-    user_id: str = Field(default="guest", max_length=64)
+    user_id: str = Field(default="guest", pattern=USER_ID)
 
 
-def _initial_state() -> dict:
-    return {k: (v.copy() if isinstance(v, (dict, list)) else v) for k, v in DEFAULT_STATE.items()}
+def context_for(choice: ContextChoice) -> dict:
+    try:
+        tz = ZoneInfo(choice.tz) if choice.tz else None
+    except Exception:
+        tz = None
+    now = datetime.now(tz)
+    if choice.time:
+        hour, minute = map(int, choice.time.split(":"))
+        now = now.replace(hour=hour, minute=minute)
+    weather = preset_weather(choice.weather or "") or fetch_live_weather()
+    return build_context(now, weather)
+
+
+def _initial_state(user_id: str, context: dict) -> dict:
+    state = {k: (v.copy() if isinstance(v, (dict, list)) else v) for k, v in DEFAULT_STATE.items()}
+    state.update({k: v for k, v in get_store().profile(user_id).items() if v})
+    state["context"] = context
+    return state
 
 
 def _agent_tree(agent) -> dict:
@@ -99,11 +140,40 @@ async def menu() -> dict:
     }
 
 
+@app.get("/api/guests")
+async def guests() -> dict:
+    return {
+        "guests": [
+            {"user_id": uid, "name": g["name"], "about": g["about"]} for uid, g in DEMO_GUESTS.items()
+        ],
+        "weather_presets": {k: v["label"] for k, v in WEATHER_PRESETS.items()},
+    }
+
+
+@app.get("/api/context")
+async def context(time: str | None = None, weather: str | None = None, tz: str | None = None) -> dict:
+    return context_for(ContextChoice(time=time, weather=weather, tz=tz))
+
+
+@app.get("/api/history")
+async def history(user_id: str, period: str = "") -> dict:
+    if not re.fullmatch(USER_ID, user_id):
+        raise HTTPException(status_code=422, detail="Bad user_id")
+    store = get_store()
+    return {
+        "profile": store.profile(user_id),
+        "orders": store.orders(user_id, limit=10),
+        "insights": store.insights(user_id, period),
+    }
+
+
 @app.post("/api/session")
 async def new_session(body: NewSession | None = None) -> dict:
-    user_id = body.user_id if body else "guest"
+    body = body or NewSession()
     session = await session_service.create_session(
-        app_name=APP_NAME, user_id=user_id, state=_initial_state()
+        app_name=APP_NAME,
+        user_id=body.user_id,
+        state=_initial_state(body.user_id, context_for(body)),
     )
     return {"session_id": session.id, "state": session.state}
 
@@ -147,7 +217,9 @@ def event_payloads(event, state: dict) -> list[dict]:
     return out
 
 
-async def run_turn(session_id: str, user_id: str, message: str) -> AsyncIterator[str]:
+async def run_turn(
+    session_id: str, user_id: str, message: str, context: dict
+) -> AsyncIterator[str]:
     session = await session_service.get_session(
         app_name=APP_NAME, user_id=user_id, session_id=session_id
     )
@@ -156,11 +228,16 @@ async def run_turn(session_id: str, user_id: str, message: str) -> AsyncIterator
         return
     state = dict(session.state)
     started = time.perf_counter()
-    yield _sse({"type": "turn_start", "message": message})
+    state["context"] = context
+    yield _sse({"type": "turn_start", "message": message, "context": context})
     content = types.Content(role="user", parts=[types.Part(text=message)])
     try:
+        # Refresh the time of day and weather in state before the agents run.
         async for event in runner.run_async(
-            user_id=user_id, session_id=session_id, new_message=content
+            user_id=user_id,
+            session_id=session_id,
+            new_message=content,
+            state_delta={"context": context},
         ):
             for payload in event_payloads(event, state):
                 payload["ms"] = round((time.perf_counter() - started) * 1000)
@@ -184,7 +261,7 @@ async def chat(body: ChatRequest) -> StreamingResponse:
     if not body.message.strip():
         raise HTTPException(status_code=400, detail="Empty message")
     return StreamingResponse(
-        run_turn(body.session_id, body.user_id, body.message.strip()),
+        run_turn(body.session_id, body.user_id, body.message.strip(), context_for(body)),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
     )

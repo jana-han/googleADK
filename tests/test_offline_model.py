@@ -73,3 +73,22 @@ def test_answering_did_you_mean():
     assert [(a.tool, a.args) for a in parse_actions(turn)] == [
         ("describe_item", {"item": "Spicy Chicken Burger"})
     ]
+
+
+def test_first_message_looks_up_the_guest():
+    turn = Turn(message="Hi, I'm Priya", first_message=True)
+    assert [a.tool for a in parse_actions(turn)] == ["get_guest_context", "save_profile"]
+
+
+def test_usual_reorder_and_history_phrases():
+    assert actions("my usual please") == [("order_usual", {})]
+    assert actions("the usual") == [("order_usual", {})]
+    assert actions("same as last time") == [("reorder_last", {})]
+    assert actions("what did I order before?") == [("get_past_orders", {"limit": 5})]
+    assert actions("what's the weather like?") == [("get_guest_context", {})]
+    assert actions("something warm?") == [("recommend", {"item": ""})]
+
+
+def test_yes_to_the_usual():
+    offer = "Your usual morning order is 1 × Flat White. Would you like your usual?"
+    assert actions("yes please", last_agent_text=offer) == [("order_usual", {})]

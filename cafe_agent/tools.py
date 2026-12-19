@@ -13,14 +13,22 @@ missing key):
     suggested          items the recommender offered
     order_status       "open" -> "reviewing" -> "placed"
     order_id           set once the order is placed
+    context            time of day, weekday and weather (see context.py),
+                       refreshed by the server before every turn
+
+Past orders and profiles live outside the session, in history.py, keyed by
+the ADK user id, so they carry over from one visit to the next.
 """
 
 import random
 import string
+from datetime import datetime
 
 from google.adk.agents.callback_context import CallbackContext
 from google.adk.tools import ToolContext
 
+from .context import current_context
+from .history import get_store
 from .menu import CATEGORIES, CURRENCY, MENU, normalize_taste, price_of, resolve_item, similar_items
 from .recommender import recommend_items
 
@@ -35,6 +43,7 @@ DEFAULT_STATE = {
     "suggested": [],
     "order_status": "open",
     "order_id": "",
+    "context": {},
 }
 
 
@@ -44,7 +53,23 @@ def init_state(callback_context: CallbackContext) -> None:
     for key, value in DEFAULT_STATE.items():
         if key not in state:
             state[key] = value.copy() if isinstance(value, (dict, list)) else value
+    # The web server sets these itself; `adk web` and the CLI rely on this.
+    if not state.get("context"):
+        state["context"] = current_context()
+    if not state.get("name"):
+        profile = get_store().profile(callback_context.user_id)
+        if profile["name"]:
+            state["name"] = profile["name"]
+            state["taste"] = state.get("taste") or profile["taste"]
     return None
+
+
+def _period(state) -> str:
+    return (state.get("context") or {}).get("period", "")
+
+
+def _habits(tool_context: ToolContext) -> dict:
+    return get_store().insights(tool_context.user_id, _period(tool_context.state))
 
 
 def _cart_lines(cart: dict) -> list[dict]:
@@ -105,6 +130,7 @@ def save_profile(name: str, taste: str, tool_context: ToolContext) -> dict:
         state["name"] = name.strip().title()
     if taste.strip():
         state["taste"] = normalize_taste(taste) or taste.strip().lower()
+    get_store().save_profile(tool_context.user_id, state.get("name", ""), state.get("taste", ""))
     return {
         "status": "saved",
         "name": state.get("name", ""),
@@ -122,8 +148,8 @@ def show_menu(category: str) -> dict:
     """Lists items that can be ordered, with prices, grouped by category.
 
     Args:
-        category: One of "mains", "sides", "drinks", "desserts", or an empty
-            string for the whole menu.
+        category: One of "breakfast", "mains", "sides", "drinks", "desserts",
+            or an empty string for the whole menu.
 
     Returns:
         A dict with a status and a mapping of category to items.
@@ -231,8 +257,10 @@ def remove_item(item: str, quantity: int, tool_context: ToolContext) -> dict:
 
 
 def recommend(item: str, tool_context: ToolContext) -> dict:
-    """Suggests up to three items to add, based on the order, the guest's taste
-    preference and what they looked at. Each suggestion comes with a reason.
+    """Suggests up to three items to add. It weighs the guest's usual order at
+    this time of day, what suits the time and the weather, the current order,
+    their taste preference and what they looked at. Each suggestion comes with
+    a reason.
 
     Args:
         item: An item the guest asked about, as in "what goes with the fries?".
@@ -247,6 +275,8 @@ def recommend(item: str, tool_context: ToolContext) -> dict:
         taste=state.get("taste", ""),
         viewed=state.get("viewed", []),
         focus=resolve_item(item) if item else None,
+        context=state.get("context") or {},
+        habits=_habits(tool_context),
     )
     state["suggested"] = [s["item"] for s in suggestions]
     return {"status": "ok", "suggestions": suggestions}
@@ -299,9 +329,133 @@ def place_order(tool_context: ToolContext) -> dict:
     order_id = "CC-" + "".join(random.choices(string.digits, k=4))
     state["order_status"] = "placed"
     state["order_id"] = order_id
+    ctx = state.get("context") or current_context()
+    get_store().add_order(
+        user_id=tool_context.user_id,
+        order_id=order_id,
+        items=dict(state["cart"]),
+        total=state.get("cart_total", 0.0),
+        placed_at=ctx["local_time"],
+        period=ctx["period"],
+        weekday=ctx["weekday"],
+        weather=(ctx.get("weather") or {}).get("summary", ""),
+    )
     return {
         "status": "placed",
         "order_id": order_id,
         "total": state.get("cart_total", 0.0),
         "ready_in_minutes": 10 + 2 * sum(state["cart"].values()),
     }
+
+
+# ---------------------------------------------------------------------------
+# Context and history
+# ---------------------------------------------------------------------------
+
+
+def get_guest_context(tool_context: ToolContext) -> dict:
+    """Returns the time of day, the weather and what we know about this guest:
+    whether they have visited before, their usual order at this time of day
+    and their last order. Call it at the start of a conversation to greet the
+    guest, and whenever you need their habits.
+
+    Returns:
+        A dict with a status, the context, and the guest's history insights.
+    """
+    state = tool_context.state
+    ctx = state.get("context") or current_context()
+    habits = _habits(tool_context)
+    return {
+        "status": "ok",
+        "name": state.get("name", ""),
+        "returning": habits["visits"] > 0,
+        "visits": habits["visits"],
+        "time": ctx["time"],
+        "weekday": ctx["weekday"],
+        "period": ctx["period"],
+        "greeting": ctx["greeting"],
+        "weather": (ctx.get("weather") or {}).get("summary", ""),
+        "weather_feel": (ctx.get("weather") or {}).get("feel", ""),
+        "weather_wet": (ctx.get("weather") or {}).get("wet", False),
+        "usual_now": habits["usual"],
+        "last_order": habits["last_order"],
+        "favourites": habits["favourites"],
+    }
+
+
+def get_past_orders(limit: int, tool_context: ToolContext) -> dict:
+    """Lists the guest's past orders, newest first, with when they were placed.
+
+    Args:
+        limit: How many orders to return, usually 5.
+
+    Returns:
+        A dict with a status and a list of orders (items, total, day, time of day).
+    """
+    limit = max(1, min(int(limit or 5), 20))
+    orders = get_store().orders(tool_context.user_id, limit=limit)
+    if not orders:
+        return {"status": "none", "message": "No past orders for this guest."}
+    return {
+        "status": "ok",
+        "orders": [
+            {
+                "items": o["items"],
+                "total": o["total"],
+                "date": o["placed_at"][:10],
+                "day": datetime.strptime(o["placed_at"][:10], "%Y-%m-%d").strftime("%a %d %b"),
+                "weekday": o["weekday"],
+                "period": o["period"],
+                "weather": o["weather"],
+            }
+            for o in orders
+        ],
+    }
+
+
+def _add_items(state, items: dict) -> dict:
+    cart = dict(state.get("cart", {}))
+    for name, qty in items.items():
+        if name in MENU:
+            cart[name] = min(cart.get(name, 0) + int(qty), MAX_QUANTITY)
+    total = _save_cart(state, cart)
+    return {"status": "added", "items": items, "cart_total": total}
+
+
+def order_usual(tool_context: ToolContext) -> dict:
+    """Adds the guest's usual order for this time of day (for example their
+    usual morning coffee) to the order. Use it when they ask for "the usual".
+
+    Returns:
+        A dict with a status, the items added and the order total, or
+        status "no_usual" if they have no usual at this time of day yet.
+    """
+    state = tool_context.state
+    if state.get("order_status") == "placed":
+        return _closed()
+    habits = _habits(tool_context)
+    usual = habits["usual"]
+    if not usual:
+        other = {p: u for p, u in habits["usual_by_period"].items() if u}
+        return {
+            "status": "no_usual",
+            "period": _period(state),
+            "usual_at_other_times": {p: u["items"] for p, u in other.items()},
+        }
+    return {**_add_items(state, usual["items"]), "period": usual["period"]}
+
+
+def reorder_last(tool_context: ToolContext) -> dict:
+    """Adds everything from the guest's most recent past order to this order.
+    Use it for "same as last time".
+
+    Returns:
+        A dict with a status, the items added and the order total.
+    """
+    state = tool_context.state
+    if state.get("order_status") == "placed":
+        return _closed()
+    last = get_store().orders(tool_context.user_id, limit=1)
+    if not last:
+        return {"status": "none", "message": "No past orders for this guest."}
+    return {**_add_items(state, last[0]["items"]), "from": last[0]["placed_at"][:10]}

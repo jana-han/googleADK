@@ -59,7 +59,7 @@ def send_and_wait(page, selector):
     page.wait_for_function("() => !document.querySelector('#send').disabled")
 
 
-def test_page_takes_a_whole_order(base_url, browser):
+def test_regular_guest_gets_their_usual_and_history_updates(base_url, browser):
     page = browser.new_page()
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
@@ -67,19 +67,43 @@ def test_page_takes_a_whole_order(base_url, browser):
     page.wait_for_selector(".agent-node")
     assert page.text_content("#mode-badge") == "Offline demo model"
 
-    send_and_wait(page, "[data-prompt^=\"Hi, I'm Priya\"]")
-    assert page.text_content("#guest-name") == "Priya"
-    send_and_wait(page, "[data-prompt^='Tell me about the Spicy']")
-    assert page.text_content("#cart-total") == "$9.50"
-    send_and_wait(page, "[data-prompt='What goes with it?']")
-    assert page.locator("#suggested .add-btn").count() >= 2
-    send_and_wait(page, "#suggested .add-btn >> nth=0")
+    page.select_option("#guest-select", "demo-priya")
+    page.select_option("#time-select", "08:30")
+    page.select_option("#weather-select", "rainy")
+    page.wait_for_function("() => document.querySelector('#context-now').textContent.includes('rainy')")
+
+    send_and_wait(page, "[data-prompt='Hi!']")
+    greeting = page.locator(".msg.agent .bubble").last.text_content()
+    assert "Good morning, Priya" in greeting and "rainy" in greeting and "Flat White" in greeting
+
+    send_and_wait(page, "[data-prompt='Yes please']")
+    assert page.text_content("#cart-total") == "$6.40"
+    send_and_wait(page, "[data-prompt='What should I have?']")
+    assert "warm" in page.text_content("#suggested")
     send_and_wait(page, "[data-prompt='Checkout']")
     send_and_wait(page, "[data-prompt='Confirm']")
 
     assert page.text_content("#order-status") == "placed"
     assert page.is_visible("#placed-banner")
-    # every agent showed up in the trace
+    # the new order is now the newest in the history tab (seeded ones are never at 08:30)
+    page.wait_for_function(
+        "() => (document.querySelector('#past-orders li')?.textContent || '').includes('08:30')"
+    )
     for agent in ("cafe_host", "menu_agent", "recommender_agent", "checkout_agent"):
         assert page.locator(f".tr[data-agent='{agent}']").count() > 0
     assert errors == []
+
+
+def test_new_guest_on_a_hot_lunchtime(base_url, browser):
+    page = browser.new_page()
+    page.goto(base_url)
+    page.wait_for_selector(".agent-node")
+    page.select_option("#guest-select", "self")
+    page.select_option("#time-select", "12:30")
+    page.select_option("#weather-select", "hot")
+    page.wait_for_function("() => document.querySelector('#context-now').textContent.includes('31')")
+    send_and_wait(page, "[data-prompt='Hi!']")
+    assert "What's your name" in page.locator(".msg.agent .bubble").last.text_content()
+    assert "New guest" in page.text_content("#habits")
+    send_and_wait(page, "[data-prompt='What should I have?']")
+    assert "31°C" in page.text_content("#suggested")
