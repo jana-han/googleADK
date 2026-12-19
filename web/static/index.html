@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Corner Café · Multi-agent ordering with Google ADK</title>
+  <meta name="description" content="A live demo of four Google ADK agents sharing one session to take a café order. Watch every handoff, tool call and state change as it happens.">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%232b211b'/><text x='16' y='21' font-size='13' text-anchor='middle' fill='%23f7f1e8' font-family='Georgia'>CC</text></svg>">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">CC</span>
+      <div>
+        <h1>Corner Café</h1>
+        <p class="tagline">Four Google ADK agents, one shared session. Watch them take your order.</p>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <span id="mode-badge" class="badge" title="Which model the agents use">connecting…</span>
+      <button id="new-session" class="btn btn-ghost" type="button">New session</button>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Chat -->
+    <section class="panel chat" aria-label="Chat">
+      <div class="panel-head">
+        <h2>Chat</h2>
+        <span id="status" class="status" aria-live="polite"></span>
+      </div>
+      <div id="messages" class="messages" role="log" aria-live="polite"></div>
+      <div class="prompts" id="prompts" aria-label="Try one of these">
+        <button type="button" data-prompt="Hi, I'm Priya and I like spicy food. What do you have?">Hi, I'm Priya, I like spicy food</button>
+        <button type="button" data-prompt="Tell me about the Spicy Chicken Burger, then add it">Tell me about the spicy burger, then add it</button>
+        <button type="button" data-prompt="What goes with it?">What goes with it?</button>
+        <button type="button" data-prompt="Add two Peri-Peri Fries and a Mango Lassi">Add two peri-peri fries and a lassi</button>
+        <button type="button" data-prompt="Checkout">Checkout</button>
+        <button type="button" data-prompt="Confirm">Confirm</button>
+      </div>
+      <form id="composer" class="composer" autocomplete="off">
+        <label class="sr-only" for="input">Message</label>
+        <input id="input" name="message" maxlength="500" placeholder="Ask for the menu, order something, ask what goes with it…" required>
+        <button class="btn btn-primary" type="submit" id="send">Send</button>
+      </form>
+    </section>
+
+    <!-- Order -->
+    <section class="panel order" aria-label="Order and agents">
+      <div class="panel-head">
+        <div class="tabs" role="tablist">
+          <button role="tab" class="tab active" aria-selected="true" data-tab="order-view">Order</button>
+          <button role="tab" class="tab" aria-selected="false" data-tab="menu-view">Menu</button>
+        </div>
+        <span class="hint">updates live from session state</span>
+      </div>
+
+      <div id="order-view" class="tab-body">
+        <div class="card">
+          <h3>Agents</h3>
+          <div id="agent-map" class="agent-map" aria-label="Agent tree"></div>
+        </div>
+
+        <div class="card guest">
+          <h3>Guest</h3>
+          <dl>
+            <div><dt>Name</dt><dd id="guest-name">–</dd></div>
+            <div><dt>Taste</dt><dd id="guest-taste">–</dd></div>
+            <div><dt>Status</dt><dd><span id="order-status" class="pill">open</span></dd></div>
+          </dl>
+        </div>
+
+        <div class="card">
+          <h3>Your order</h3>
+          <ul id="cart" class="cart"></ul>
+          <div class="total"><span>Total</span><strong id="cart-total">$0.00</strong></div>
+          <div id="placed-banner" class="placed-banner" hidden></div>
+        </div>
+
+        <div class="card">
+          <h3>Suggested <span class="muted">by recommender_agent</span></h3>
+          <ul id="suggested" class="suggested"><li class="empty">Ask “what goes with it?”</li></ul>
+        </div>
+      </div>
+
+      <div id="menu-view" class="tab-body" hidden>
+        <div id="menu" class="menu"></div>
+      </div>
+    </section>
+
+    <!-- Trace -->
+    <section class="panel trace" aria-label="Agent trace">
+      <div class="panel-head">
+        <h2>Agent trace</h2>
+        <label class="toggle"><input type="checkbox" id="show-state"> state</label>
+      </div>
+      <ol id="trace" class="trace-list">
+        <li class="trace-empty">Every handoff, tool call and state change shows up here as it happens.</li>
+      </ol>
+      <pre id="state-json" class="state-json" hidden></pre>
+    </section>
+  </main>
+
+  <footer class="foot">
+    Built with <a href="https://google.github.io/adk-docs/" target="_blank" rel="noopener">Google Agent Development Kit</a>.
+    cafe_host routes · menu_agent manages the order · recommender_agent suggests · checkout_agent closes.
+  </footer>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
