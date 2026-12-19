@@ -70,6 +70,15 @@ DEFAULT_STATE = {
 }
 
 
+def initial_state(user_id: str, context: dict | None = None, table: str | None = None) -> dict:
+    """State for a new visit: defaults, the guest's saved profile, the context and table."""
+    state = {k: (v.copy() if isinstance(v, (dict, list)) else v) for k, v in DEFAULT_STATE.items()}
+    state.update({k: v for k, v in get_store().profile(user_id).items() if v})
+    state["context"] = context or current_context()
+    state["table"] = table or ""
+    return state
+
+
 def init_state(callback_context: CallbackContext) -> None:
     """before_agent_callback: fills in any missing state key with a default."""
     state = callback_context.state

@@ -53,7 +53,7 @@ from cafe_agent.context import (  # noqa: E402
 from cafe_agent.history import DEMO_GUESTS, get_store, seed_demo_guests  # noqa: E402
 from cafe_agent.kitchen import STATUSES, get_kitchen  # noqa: E402
 from cafe_agent.menu import CATEGORIES, CURRENCY, ITEM_MOODS, MENU, MOODS, UPGRADES  # noqa: E402
-from cafe_agent.tools import DEFAULT_STATE  # noqa: E402
+from cafe_agent.tools import initial_state  # noqa: E402
 
 APP_NAME = "corner_cafe"
 MAX_MESSAGE_CHARS = 500
@@ -102,14 +102,6 @@ def context_for(choice: ContextChoice) -> dict:
         now = now.replace(hour=hour, minute=minute)
     weather = preset_weather(choice.weather or "") or fetch_live_weather()
     return build_context(now, weather)
-
-
-def _initial_state(user_id: str, context: dict, table: str | None = None) -> dict:
-    state = {k: (v.copy() if isinstance(v, (dict, list)) else v) for k, v in DEFAULT_STATE.items()}
-    state.update({k: v for k, v in get_store().profile(user_id).items() if v})
-    state["context"] = context
-    state["table"] = table or ""
-    return state
 
 
 def _agent_tree(agent) -> dict:
@@ -192,7 +184,7 @@ async def new_session(body: NewSession | None = None) -> dict:
     session = await session_service.create_session(
         app_name=APP_NAME,
         user_id=body.user_id,
-        state=_initial_state(body.user_id, context_for(body), body.table),
+        state=initial_state(body.user_id, context_for(body), body.table),
     )
     return {"session_id": session.id, "state": session.state}
 

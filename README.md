@@ -146,6 +146,39 @@ Settings (in `cafe_agent/.env` or the environment):
 | `CAFE_DB_PATH` | a file in the temp folder | the SQLite order history and kitchen tickets |
 | `CAFE_KITCHEN_AUTO` | on | `off` so tickets move only when the kitchen screen moves them |
 
+## Order through MCP
+
+`mcp_server.py` serves the same four agents as an [MCP](https://modelcontextprotocol.io) server,
+so an MCP client such as Claude Code, Gemini CLI or an IDE can order from the waiter. It has two
+tools:
+
+| Tool | Does |
+|---|---|
+| `start_visit(guest="", table="")` | starts a visit and returns the waiter's welcome and a `visit_id`. `guest` is a short id that brings back the guest's name, usual and past orders next time; try `demo-priya` or `demo-sam`. |
+| `say(visit_id, message)` | passes on what the guest says and returns the waiter's reply and the order so far (items, total, status, order id) |
+
+Run it on your machine and connect Claude Code, from this folder with the virtual environment set up:
+
+```bash
+# stdio: Claude Code starts the server itself
+claude mcp add corner-cafe -e CAFE_MODEL_MODE=offline -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
+
+# or HTTP: start the server, then connect to it
+python mcp_server.py --http               # http://127.0.0.1:8001/mcp
+claude mcp add --transport http corner-cafe http://127.0.0.1:8001/mcp
+```
+
+Then ask Claude something like *"Use corner-cafe to order lunch for Priya at table 5. She feels
+like something spicy."* Leave out `-e CAFE_MODEL_MODE=offline` to use Gemini with the key in
+`cafe_agent/.env`. To watch the order reach the kitchen, run the web app too
+(`uvicorn web.app:app`) and open `/kitchen`. Both read the same `CAFE_DB_PATH`, by default a file
+in the temp folder.
+
+The visit is passed explicitly as `visit_id` rather than through ADK's `to_mcp_server`, which
+keeps one conversation per MCP connection. Clients of the current MCP protocol send each call on a
+fresh connection, so with `to_mcp_server` the order would be forgotten after every message.
+Visits are kept in the server's memory and end when it stops.
+
 ## Test it
 
 ```bash
@@ -162,6 +195,7 @@ No API key needed. The suite covers:
 - `test_offline_model.py`: how the offline model reads guest messages
 - `test_journey.py`: moods, upgrades, the kitchen, and a whole visit from welcome to kitchen ticket through the ADK runner
 - `test_api.py`: the HTTP API and its event stream
+- `test_mcp.py`: a whole visit through an MCP client, in process and with the server started over stdio
 - `test_ui.py`: a browser walks the journey on the live page, from a table link to the kitchen screen, on desktop and phone (skipped if Playwright is not installed)
 
 CI runs all of these on every push (`.github/workflows/ci.yml`).
@@ -206,6 +240,7 @@ web/
   static/            guest app (index.html, app.js, styles.css), kitchen.html/.js, tables.html
 tests/               see "Test it"
 run_agent.py         terminal client
+mcp_server.py        MCP server: start_visit and say
 Dockerfile           Cloud Run image
 ```
 
