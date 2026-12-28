@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fbeef0">
+  <meta name="theme-color" content="#f8f6f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
   <title>Corner Café · Your personal café concierge</title>
   <meta name="description" content="An AI café concierge built with Google ADK: four agents that know the time, the weather and your usual order. Chat or talk to order.">
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23f2a900'/><path d='M16 6c.5 4 2.5 6 6.5 6.5-4 .5-6 2.5-6.5 6.5-.5-4-2.5-6-6.5-6.5 4-.5 6-2.5 6.5-6.5z' fill='white'/></svg>">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Poppins:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="/static/styles.css">
 </head>
 <body>
@@ -34,15 +36,33 @@
       <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4.5V11h-6.5"/></symbol>
       <symbol id="i-sparkle" viewBox="0 0 24 24"><path d="M12 2.5c.6 4.6 2.9 6.9 7.5 7.5-4.6.6-6.9 2.9-7.5 7.5-.6-4.6-2.9-6.9-7.5-7.5 4.6-.6 6.9-2.9 7.5-7.5z" fill="currentColor" stroke="none"/></symbol>
       <symbol id="i-sparkles" viewBox="0 0 24 24"><path d="M10 3c.5 3.8 2.4 5.7 6.2 6.2-3.8.5-5.7 2.4-6.2 6.2-.5-3.8-2.4-5.7-6.2-6.2C7.6 8.7 9.5 6.8 10 3z" fill="currentColor" stroke="none"/><path d="M18 13.5c.3 2 1.3 3 3.3 3.3-2 .3-3 1.3-3.3 3.3-.3-2-1.3-3-3.3-3.3 2-.3 3-1.3 3.3-3.3z" fill="currentColor" stroke="none"/></symbol>
+      <symbol id="i-cup" viewBox="0 0 24 24"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 2.8c-.6.8-.6 1.6 0 2.4M12 2.8c-.6.8-.6 1.6 0 2.4M4 21.5h12"/></symbol>
+      <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M8.5 14a4.2 4.2 0 0 0 7 0M9 9.8h.01M15 9.8h.01" stroke-width="2.2"/></symbol>
+      <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M4.6 4.6 6 6M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4 6 18M18 6l1.4-1.4"/></symbol>
+      <symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/></symbol>
+      <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M7 18.5a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.5 1.6A3.8 3.8 0 0 1 17.5 18.5z"/></symbol>
+      <symbol id="i-rain" viewBox="0 0 24 24"><path d="M7 14.5a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.5 1.6 3.8 3.8 0 0 1-.6 7.4z"/><path d="M8 18l-1 2.5M12.5 18l-1 2.5M17 18l-1 2.5"/></symbol>
+      <symbol id="i-snow" viewBox="0 0 24 24"><path d="M12 3v18M4.2 7.5l15.6 9M4.2 16.5l15.6-9M9.5 4.5 12 7l2.5-2.5M9.5 19.5 12 17l2.5 2.5"/></symbol>
+      <symbol id="i-fog" viewBox="0 0 24 24"><path d="M4 9h16M3 13h13M8 17h13M6 21h9"/></symbol>
+      <symbol id="i-storm" viewBox="0 0 24 24"><path d="M7 14.5a4.5 4.5 0 0 1-.4-9 6 6 0 0 1 11.5 1.6 3.8 3.8 0 0 1-.6 7.4"/><path d="m12.5 12-2.5 4.5h4L11.5 21"/></symbol>
+      <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c0-8 4.5-13.5 15-14-.3 10-5.8 14.5-13.5 14.5"/><path d="M5 19c2.5-4 5.5-6.5 9-8.5"/></symbol>
+      <symbol id="i-utensils" viewBox="0 0 24 24"><path d="M6 3v6a2 2 0 0 0 4 0V3M8 11v10M16.5 21V3c-2.2 1-3.5 3.6-3.5 7v3h3.5"/></symbol>
+      <symbol id="i-bowl" viewBox="0 0 24 24"><path d="M3 11.5h18a9 9 0 0 1-18 0zM9 20.5h6M9 3.5c-.7 1 .7 2-0 3M13 3.5c-.7 1 .7 2 0 3"/></symbol>
+      <symbol id="i-cake" viewBox="0 0 24 24"><path d="M4 21V13a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v8M3 21h18M4 15.5c1.3 1 2.7 1 4 0s2.7-1 4 0 2.7 1 4 0 2.7-1 4 0M12 11V7.5M12 3.5c.9 1 .9 2 0 2.6-.9-.6-.9-1.6 0-2.6z"/></symbol>
+      <symbol id="i-chili" viewBox="0 0 24 24"><path d="M17 7c2.5 2 2.6 6.5-.5 10S7.5 21.5 4 20.5c3.5-1.5 6-3.5 7.5-7S13.5 7.5 17 7z"/><path d="M17 7c0-2 1-3.5 3-4"/></symbol>
+      <symbol id="i-apple" viewBox="0 0 24 24"><path d="M12 7.5c-2-1.5-7-1.3-7 4.5 0 4.5 3 9 5 9 1 0 1.3-.5 2-.5s1 .5 2 .5c2 0 5-4.5 5-9 0-5.8-5-6-7-4.5zM12 7.5c0-2 1-3.5 3-4.5"/></symbol>
+      <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.5 2.5 5 13.5h6.5l-1 8 8.5-11h-6.5z"/></symbol>
+      <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M6 2.5h12v19l-2-1.5-2 1.5-2-1.5-2 1.5-2-1.5-2 1.5zM9 7.5h6M9 11.5h6M9 15.5h3.5"/></symbol>
+      <symbol id="i-bell" viewBox="0 0 24 24"><path d="M3 18.5h18M5 16a7 7 0 0 1 14 0v2.5H5zM12 9V6.5M10 5h4"/></symbol>
+      <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+      <symbol id="i-chef" viewBox="0 0 24 24"><path d="M7 17.5h10V21H7zM7 17.5v-3.9A4 4 0 0 1 6.2 6a4 4 0 0 1 5.8-2 4 4 0 0 1 5.8 2 4 4 0 0 1-.8 7.6v3.9"/></symbol>
     </defs>
   </svg>
-
-  <div class="backdrop" aria-hidden="true"><span class="arc arc-1"></span><span class="arc arc-2"></span><span class="sun"></span></div>
 
   <div class="app">
     <!-- Navigation: a floating pill on phones, a rail on larger screens -->
     <nav class="nav" aria-label="Main">
-      <span class="nav-logo" aria-hidden="true"><svg><use href="#i-sparkle"/></svg></span>
+      <span class="nav-logo" aria-hidden="true"><svg><use href="#i-cup"/></svg></span>
       <button class="nav-btn" data-view="home" aria-label="Home" title="Home"><svg><use href="#i-home"/></svg></button>
       <button class="nav-btn" data-view="menu" aria-label="Menu" title="Menu"><svg><use href="#i-list"/></svg></button>
       <button class="nav-btn nav-main" data-view="chat" aria-label="Food chat" title="Food chat"><svg><use href="#i-chat"/></svg></button>
@@ -74,7 +94,7 @@
             <p class="orb-caption">AI-powered ordering</p>
 
             <button class="context-chip" id="context-chip" data-view="you" title="Change the time and weather in You">
-              <span id="context-text">Checking the time and weather…</span>
+              <svg id="context-icon"><use href="#i-clock"/></svg><span id="context-text">Checking the time and weather…</span>
             </button>
           </div>
 
@@ -85,10 +105,10 @@
 
           <h2 class="section-title">Quick suggestions</h2>
           <div class="chips home-chips">
-            <button class="chip" data-say="Hi!"><span class="chip-art">👋</span>Say hi</button>
-            <button class="chip" data-say="My usual, please"><span class="chip-art">☕</span>Order my usual</button>
-            <button class="chip" data-say="Same as last time"><span class="chip-art">🔁</span>Same as last time</button>
-            <button class="chip" data-say="Show me the menu"><span class="chip-art">📋</span>Show the menu</button>
+            <button class="chip" data-say="Hi!"><span class="chip-art"><svg><use href="#i-smile"/></svg></span>Say hi</button>
+            <button class="chip" data-say="My usual, please"><span class="chip-art"><svg><use href="#i-cup"/></svg></span>Order my usual</button>
+            <button class="chip" data-say="Same as last time"><span class="chip-art"><svg><use href="#i-refresh"/></svg></span>Same as last time</button>
+            <button class="chip" data-say="Show me the menu"><span class="chip-art"><svg><use href="#i-list"/></svg></span>Show the menu</button>
           </div>
         </div>
 
@@ -104,7 +124,7 @@
       <section class="view view-chat" id="view-chat" data-panel="chat" aria-label="Food chat">
         <header class="bar">
           <button class="round-btn" data-view="home" aria-label="Back to home"><svg><use href="#i-menu"/></svg></button>
-          <h1 class="bar-title">Food Chat</h1>
+          <h1 class="bar-title">Food chat</h1>
           <button class="round-btn cart-btn" data-open="cart" aria-label="Your order"><svg><use href="#i-cart"/></svg><span class="cart-count" hidden>0</span></button>
         </header>
         <div class="scroll messages" id="messages" role="log" aria-live="polite"></div>
@@ -227,7 +247,7 @@
   <div class="voice" id="voice" hidden role="dialog" aria-modal="true" aria-labelledby="voice-title">
     <header class="bar">
       <button class="round-btn" data-close="voice" aria-label="Close voice chat"><svg><use href="#i-x"/></svg></button>
-      <h1 class="bar-title" id="voice-title">Voice Chat</h1>
+      <h1 class="bar-title" id="voice-title">Voice chat</h1>
       <button class="round-btn cart-btn" data-open="cart" aria-label="Your order"><svg><use href="#i-cart"/></svg><span class="cart-count" hidden>0</span></button>
     </header>
     <p class="voice-sub"><span class="mini-eq" aria-hidden="true"><i></i><i></i><i></i><i></i></span>AI-powered ordering</p>
@@ -254,6 +274,7 @@
     </div>
   </div>
 
+  <script src="/static/art.js"></script>
   <script src="/static/app.js"></script>
 </body>
 </html>

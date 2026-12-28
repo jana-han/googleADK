@@ -1,0 +1,173 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <!-- Corner Café food illustrations. 64 by 64, lit from the top left.
+       Symbols take two colours from CSS custom properties: a (the main colour) and b. -->
+
+  <!-- Hot drink in a cup on a saucer: flat white, cappuccino, hot chocolate -->
+  <symbol id="cup" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="53" rx="23" ry="4.5" fill="#000" opacity=".09"/>
+    <ellipse cx="32" cy="49" rx="22" ry="5.5" fill="#fff"/>
+    <ellipse cx="32" cy="48.4" rx="14" ry="2.8" fill="#e8e1d8"/>
+    <path d="M45 27.5c5.8 0 8.5 3 8.5 6.4S50 41 44 40.4" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/>
+    <path d="M45 27.5c5.8 0 8.5 3 8.5 6.4S50 41 44 40.4" fill="none" stroke="#000" stroke-opacity=".08" stroke-width="4" stroke-linecap="round"/>
+    <path d="M13 24h38l-3.2 15.5C46.6 45 41 48 32 48s-14.6-3-15.8-8.5z" fill="#fff"/>
+    <path d="M40 24h11l-3.2 15.5C46.6 45 41 48 32 48c5.4-1.6 7.6-5 8.4-9z" fill="#000" opacity=".07"/>
+    <ellipse cx="32" cy="24" rx="19" ry="5.2" fill="var(--a, #b88459)"/>
+    <path d="M32 27.6c-2.6-2.4-6.8-2.6-6.8-.4 0 1.9 3.6 3 6.8 4.6 3.2-1.6 6.8-2.7 6.8-4.6 0-2.2-4.2-2-6.8.4z" fill="var(--b, #f5e6d3)"/>
+    <path d="M16.5 27c.7 4 1.4 7.8 2.4 11" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+  </symbol>
+
+  <!-- Cold drink in a tall glass with ice and a straw -->
+  <symbol id="glass" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="56" rx="15" ry="3.5" fill="#000" opacity=".09"/>
+    <path d="M37.5 4.5 33 44" stroke="var(--b, #fff)" stroke-width="3.6" stroke-linecap="round"/>
+    <path d="M20.6 22h22.8l-2.1 29.2c-.2 2.4-1.8 3.8-3.9 3.8H26.6c-2.1 0-3.7-1.4-3.9-3.8z" fill="var(--a, #c8693a)"/>
+    <path d="M35.5 22h7.9l-2.1 29.2c-.2 2.4-1.8 3.8-3.9 3.8H33c2 0 3.2-1.3 3.4-3.6z" fill="#000" opacity=".13"/>
+    <rect x="23.5" y="25" width="8.5" height="8.5" rx="2" fill="#fff" opacity=".6" transform="rotate(-12 27.7 29.2)"/>
+    <rect x="30.5" y="31.5" width="7.5" height="7.5" rx="2" fill="#fff" opacity=".45" transform="rotate(10 34.2 35.2)"/>
+    <path d="M18.5 13h27l-3.2 39c-.3 3.2-2.6 5-5.4 5H27.1c-2.8 0-5.1-1.8-5.4-5z" fill="#fff" opacity=".28"/>
+    <path d="M18.5 13h27" stroke="#fff" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M22 17l2.2 33" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".85"/>
+  </symbol>
+
+  <!-- Croissant -->
+  <symbol id="croissant" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="50" rx="24" ry="4.5" fill="#000" opacity=".09"/>
+    <ellipse cx="10.5" cy="40" rx="5.5" ry="7" fill="#c9782a" transform="rotate(-52 10.5 40)"/>
+    <ellipse cx="53.5" cy="40" rx="5.5" ry="7" fill="#b86b22" transform="rotate(52 53.5 40)"/>
+    <ellipse cx="20" cy="36" rx="8.5" ry="10.5" fill="#df9236" transform="rotate(-30 20 36)"/>
+    <ellipse cx="44" cy="36" rx="8.5" ry="10.5" fill="#cf8330" transform="rotate(30 44 36)"/>
+    <ellipse cx="32" cy="33" rx="10.5" ry="13" fill="#eda645"/>
+    <path d="M32 46c4.8-1.4 8.6-5.8 9.6-12.6.9 7.4-3.4 12.8-9.6 12.6z" fill="#000" opacity=".1"/>
+    <path d="M25.5 26c2-4.4 6-6.6 10-6" stroke="#ffd88f" stroke-width="2.4" stroke-linecap="round"/>
+    <path d="M14.8 31.5c1.4-2.6 3.4-4.2 5.8-4.8" stroke="#f6c57a" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Avocado toast -->
+  <symbol id="toast" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="54" rx="22" ry="4" fill="#000" opacity=".09"/>
+    <path d="M12 51V27c0-8.5 6-13.5 13.2-13.5 2.8 0 4.7.9 6.8 2.2 2.1-1.3 4-2.2 6.8-2.2C46 13.5 52 18.5 52 27v24c0 1.7-1.3 3-3 3H15c-1.7 0-3-1.3-3-3z" fill="#c4823f"/>
+    <path d="M16 49V28c0-6.5 4.4-10.4 9.4-10.4 2.6 0 4.4 1 6.6 2.6 2.2-1.6 4-2.6 6.6-2.6 5 0 9.4 3.9 9.4 10.4v21z" fill="#efcc93"/>
+    <path d="M40 49h8V28c0-6.5-4.4-10.4-9.4-10.4 3.8 2 5.4 6 5.4 10.4v21z" fill="#000" opacity=".07"/>
+    <g transform="rotate(-18 32 36)">
+      <ellipse cx="22" cy="36" rx="6.2" ry="10" fill="#7fb244"/>
+      <ellipse cx="22" cy="36" rx="3.6" ry="7.4" fill="#c7e07f"/>
+      <ellipse cx="32" cy="36" rx="6.2" ry="10" fill="#76aa3f"/>
+      <ellipse cx="32" cy="36" rx="3.6" ry="7.4" fill="#bfda78"/>
+      <ellipse cx="42" cy="36" rx="6.2" ry="10" fill="#6d9f39"/>
+      <ellipse cx="42" cy="36" rx="3.6" ry="7.4" fill="#b6d371"/>
+    </g>
+    <circle cx="25" cy="29" r="1.2" fill="#d9472b"/><circle cx="37" cy="42" r="1.2" fill="#d9472b"/><circle cx="41" cy="30" r="1" fill="#d9472b"/>
+  </symbol>
+
+  <!-- Bacon and egg roll -->
+  <symbol id="roll" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="54" rx="23" ry="4" fill="#000" opacity=".09"/>
+    <path d="M9 44c0-2 1.6-3.5 3.6-3.5h38.8c2 0 3.6 1.5 3.6 3.5 0 5.5-5 8.5-11 8.5H20c-6 0-11-3-11-8.5z" fill="#d9944a"/>
+    <path d="M9 38.5c3-1.6 5.4 1.6 8.4 0s5.4 1.6 8.4 0 5.4 1.6 8.4 0 5.4 1.6 8.4 0 5.4 1.6 8.4 0 3 0 4 .5v3.5H9z" fill="#c7452f"/>
+    <path d="M12 36c0-2.6 4-4.4 9-4.4 3 0 4.4 1 6.6 1h9c2.2 0 3.6-1 6.4-1 5 0 9 1.8 9 4.4 0 1.4-1 2-2.4 2H14.4C13 38 12 37.4 12 36z" fill="#fffaf0"/>
+    <ellipse cx="33" cy="34.4" rx="5" ry="2.6" fill="#f5b21b"/>
+    <path d="M9.5 32c0-11 10-17 22.5-17s22.5 6 22.5 17c0 1.6-1.3 2.6-3 2.6H12.5c-1.7 0-3-1-3-2.6z" fill="#e8a75b"/>
+    <path d="M40 15.8c8.4 2.4 14.5 8 14.5 16.2 0 1.6-1.3 2.6-3 2.6H44c3-1.8 4.6-6 4.6-10.4 0-3.6-3.2-6.8-8.6-8.4z" fill="#000" opacity=".09"/>
+    <path d="M17 24c2.6-3.6 7-5.6 11.6-6" stroke="#f7cf95" stroke-width="2.6" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Burger: a is the patty (beef, or crispy chicken) -->
+  <symbol id="burger" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="55" rx="23" ry="4" fill="#000" opacity=".09"/>
+    <path d="M10 46.5c0-1.4 1.1-2.5 2.5-2.5h39c1.4 0 2.5 1.1 2.5 2.5 0 4.4-4 7-9 7H19c-5 0-9-2.6-9-7z" fill="#dd9a4f"/>
+    <rect x="9.5" y="36" width="45" height="8.5" rx="4.25" fill="var(--a, #6e3b22)"/>
+    <path d="M44 36h6.25a4.25 4.25 0 0 1 0 8.5H44z" fill="#000" opacity=".12"/>
+    <path d="M10 36.5 32 33l22 3.5-6 5-5-3-6 4-5-4-6 4-5-3z" fill="#f6c23a"/>
+    <path d="M8 33.5c2.6-2.2 5 1.6 7.8 0s5.2 1.6 8 0 5.2 1.6 8 0 5.2 1.6 8 0 5.2 1.6 8 0 3.6-.6 4.2 0v2.2H8z" fill="#6fae3e"/>
+    <path d="M9.5 31c0-11 10-17.5 22.5-17.5S54.5 20 54.5 31c0 1.4-1.2 2.4-2.8 2.4H12.3c-1.6 0-2.8-1-2.8-2.4z" fill="#e6a352"/>
+    <path d="M40 14.4c8.4 2.4 14.5 8.4 14.5 16.6 0 1.4-1.2 2.4-2.8 2.4H44.6c3-2 4.6-6 4.6-10.4 0-3.8-3.4-7-9.2-8.6z" fill="#000" opacity=".09"/>
+    <g fill="#fff6e0"><ellipse cx="24" cy="21" rx="1.6" ry="1" transform="rotate(-20 24 21)"/><ellipse cx="31" cy="18.5" rx="1.6" ry="1"/><ellipse cx="38" cy="21.5" rx="1.6" ry="1" transform="rotate(20 38 21.5)"/><ellipse cx="20" cy="27" rx="1.6" ry="1" transform="rotate(-30 20 27)"/><ellipse cx="29" cy="25" rx="1.6" ry="1"/><ellipse cx="43" cy="27" rx="1.6" ry="1" transform="rotate(25 43 27)"/></g>
+  </symbol>
+
+  <!-- Wrap cut on the bias: a is the filling -->
+  <symbol id="wrap" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="54" rx="24" ry="4" fill="#000" opacity=".09"/>
+    <g transform="rotate(-24 32 34)">
+      <rect x="8" y="22" width="44" height="24" rx="12" fill="#eccd94"/>
+      <path d="M8 34a12 12 0 0 0 12 12h32V36c-12 4-30 4-44-2z" fill="#000" opacity=".08"/>
+      <path d="M16 26l6 4M26 25l5 4M35 26l6 4M20 38l5 3M31 39l5 3" stroke="#c99a52" stroke-width="2" stroke-linecap="round" opacity=".7"/>
+      <ellipse cx="52" cy="34" rx="8" ry="12" fill="#f5deb0"/>
+      <ellipse cx="52" cy="34" rx="6" ry="9.6" fill="var(--a, #e0613a)"/>
+      <path d="M49 28c2-1.6 4.4-1.6 6 .4M48 34.5c2.4-1.4 5.6-1.2 7.6.8" stroke="#6fae3e" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="53.5" cy="40" r="2" fill="#fff4da"/><circle cx="50" cy="31.5" r="1.6" fill="#fff4da"/>
+    </g>
+  </symbol>
+
+  <!-- Margherita flatbread from above -->
+  <symbol id="flatbread" viewBox="0 0 64 64">
+    <ellipse cx="33" cy="35" rx="26" ry="25" fill="#000" opacity=".08"/>
+    <circle cx="32" cy="32" r="25" fill="#dca157"/>
+    <circle cx="32" cy="32" r="20.5" fill="#d64a2c"/>
+    <path d="M45 18a20.5 20.5 0 0 1-23.5 31.4A20.5 20.5 0 0 0 45 18z" fill="#000" opacity=".1"/>
+    <g fill="#fff3d6"><circle cx="24" cy="24" r="4.6"/><circle cx="38" cy="22" r="3.8"/><circle cx="40" cy="37" r="4.8"/><circle cx="25" cy="39" r="4"/><circle cx="32" cy="31" r="3.2"/></g>
+    <g fill="#4e9a3a"><ellipse cx="31" cy="21.5" rx="3.2" ry="1.8" transform="rotate(-30 31 21.5)"/><ellipse cx="44.5" cy="29" rx="3.2" ry="1.8" transform="rotate(40 44.5 29)"/><ellipse cx="20" cy="32" rx="3.2" ry="1.8" transform="rotate(70 20 32)"/><ellipse cx="33" cy="42.5" rx="3.2" ry="1.8" transform="rotate(10 33 42.5)"/></g>
+    <path d="M14 22a20 20 0 0 1 9-9" stroke="#f3c987" stroke-width="2.4" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Soup in a bowl: a is the soup -->
+  <symbol id="bowl" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="55" rx="20" ry="4" fill="#000" opacity=".09"/>
+    <path d="M24 12c-2 2.6 2 4.4 0 7M32 9c-2 2.6 2 4.4 0 7M40 12c-2 2.6 2 4.4 0 7" stroke="var(--steam, #000)" stroke-opacity=".22" stroke-width="2.2" stroke-linecap="round" fill="none"/>
+    <path d="M8 29h48c0 13-10.8 23-24 23S8 42 8 29z" fill="#fff"/>
+    <path d="M40 29h16c0 13-10.8 23-24 23 9-3.6 12.4-11 8-23z" fill="#000" opacity=".07"/>
+    <ellipse cx="32" cy="29" rx="24" ry="6" fill="#f1ebe3"/>
+    <ellipse cx="32" cy="29" rx="20.5" ry="4.4" fill="var(--a, #d8492c)"/>
+    <path d="M24 28.4c3 .9 6 .9 9 0" stroke="#fff" stroke-opacity=".75" stroke-width="1.6" stroke-linecap="round"/>
+    <ellipse cx="38" cy="28" rx="3" ry="1.5" fill="#4e9a3a" transform="rotate(-15 38 28)"/>
+    <path d="M12 33c1.6 6 5.6 10.6 11 13" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".9"/>
+  </symbol>
+
+  <!-- Fries in a carton: a is the carton, b dusts peri-peri fries -->
+  <symbol id="fries" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="56" rx="17" ry="3.5" fill="#000" opacity=".09"/>
+    <g fill="#f6c444"><rect x="18" y="14" width="5" height="26" rx="2" transform="rotate(-10 20.5 27)"/><rect x="25" y="9" width="5" height="30" rx="2" transform="rotate(-4 27.5 24)"/><rect x="32" y="8" width="5" height="31" rx="2" transform="rotate(5 34.5 23.5)"/><rect x="39" y="12" width="5" height="28" rx="2" transform="rotate(12 41.5 26)"/></g>
+    <g fill="#e3a52c"><rect x="22" y="17" width="5" height="24" rx="2" transform="rotate(-2 24.5 29)"/><rect x="35" y="15" width="5" height="26" rx="2" transform="rotate(8 37.5 28)"/></g>
+    <g fill="var(--b, transparent)"><circle cx="27" cy="12" r="1"/><circle cx="35" cy="11" r="1"/><circle cx="21" cy="17" r="1"/><circle cx="42" cy="15" r="1"/><circle cx="38" cy="20" r="1"/></g>
+    <path d="M14 30h36l-4.4 22.6c-.4 2-2 3.4-4 3.4H22.4c-2 0-3.6-1.4-4-3.4z" fill="var(--a, #d9412b)"/>
+    <path d="M14 30c6 4 30 4 36 0" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="2"/>
+    <path d="M40 31.5 50 30l-4.4 22.6c-.4 2-2 3.4-4 3.4h-4.2c2 0 3.2-1.2 3.6-3.2z" fill="#000" opacity=".14"/>
+  </symbol>
+
+  <!-- Side salad -->
+  <symbol id="salad" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="55" rx="20" ry="4" fill="#000" opacity=".09"/>
+    <g fill="#6fae3e"><ellipse cx="20" cy="27" rx="9" ry="6" transform="rotate(-25 20 27)"/><ellipse cx="44" cy="27" rx="9" ry="6" transform="rotate(25 44 27)"/></g>
+    <g fill="#8cc556"><ellipse cx="30" cy="22" rx="9" ry="6.4" transform="rotate(-10 30 22)"/><ellipse cx="38" cy="24" rx="7" ry="5" transform="rotate(20 38 24)"/></g>
+    <circle cx="25" cy="27" r="4.4" fill="#e2442d"/><path d="M22.6 26.4h4.8" stroke="#ffd3c8" stroke-width="1.4"/>
+    <circle cx="40" cy="29" r="3.8" fill="#e2442d"/>
+    <rect x="31" y="25" width="6" height="5" rx="1.4" fill="#fff4da" transform="rotate(12 34 27.5)"/>
+    <path d="M8 31h48c0 12-10.8 21-24 21S8 43 8 31z" fill="#fff"/>
+    <path d="M40 31h16c0 12-10.8 21-24 21 9-3.4 12.4-10 8-21z" fill="#000" opacity=".07"/>
+    <path d="M8 31h48" stroke="#ece6de" stroke-width="2" stroke-linecap="round"/>
+    <path d="M12 35c1.6 5.6 5.6 9.6 11 11.6" stroke="#f1ebe3" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Chocolate brownie -->
+  <symbol id="brownie" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="52" rx="24" ry="4.5" fill="#000" opacity=".09"/>
+    <path d="M8 30 26 20l30 8v14L38 52 8 44z" fill="#4a2a1b"/>
+    <path d="M38 38v14l18-10V28z" fill="#3a2015"/>
+    <path d="M8 30 26 20l30 8-18 10z" fill="#6b3f28"/>
+    <path d="M13 30.4 26 23.2l23.4 6.2-12 6.6z" fill="#7e4c31"/>
+    <g fill="#d9b48c"><ellipse cx="24" cy="28" rx="2.2" ry="1.4"/><ellipse cx="33" cy="31" rx="2" ry="1.3"/><ellipse cx="29" cy="25.5" rx="1.6" ry="1"/></g>
+    <path d="M10 33.5v8.5" stroke="#6b3f28" stroke-width="2" stroke-linecap="round"/>
+  </symbol>
+
+  <!-- Lemon cheesecake -->
+  <symbol id="cheesecake" viewBox="0 0 64 64">
+    <ellipse cx="32" cy="53" rx="24" ry="4.5" fill="#000" opacity=".09"/>
+    <path d="M8 40 46 24l10 8v12L18 52 8 46z" fill="#c4874a"/>
+    <path d="M8 36.5 46 20.5l10 8v12L18 48 8 42z" fill="#fff4d8"/>
+    <path d="M18 42v6l38-7.5v-12z" fill="#000" opacity=".06"/>
+    <path d="M8 36.5 46 20.5l10 8L18 42z" fill="#f6d64a"/>
+    <path d="M8 36.5 18 42v4.4L8 40.6z" fill="#fbe9b2"/>
+    <circle cx="38" cy="27" r="6" fill="#f2c21b"/>
+    <circle cx="38" cy="27" r="4.6" fill="#fff1a8"/>
+    <path d="M38 22.4v9.2M33.4 27h9.2M34.8 23.8l6.4 6.4M41.2 23.8l-6.4 6.4" stroke="#f2c21b" stroke-width=".9"/>
+  </symbol>
+</svg>

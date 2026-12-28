@@ -76,6 +76,21 @@ gradient, serif headings, a voice orb, mood and quick-reply chips, and food card
 
 ![Desktop: chat with the upgrade offer, the order, and the agent trace](docs/desktop.jpg)
 
+### Look and feel
+
+- **Colour:** warm neutrals with one saffron accent for actions, plus a colour for each agent. A
+  dark theme follows the device setting.
+- **Type:** Fraunces for headings and Inter for the interface, with tabular figures for prices.
+- **Food art:** every menu item has its own drawing (`web/static/food.svg`, mapped in
+  `web/static/art.js`) on a tile tinted by category. Add an `image` to an item in
+  `cafe_agent/menu.py` to show a photo instead.
+- **Icons:** one line-icon set for moods, weather and the kitchen steps; no emoji.
+- **Layout:** phone first (a floating tab bar), a rail on tablets, and a side column with the order
+  and the agent trace on desktops. Targets are at least 44px, focus is visible, and motion stops
+  when the device asks for reduced motion.
+
+![Dark theme on a phone: home, chat and menu](docs/dark.jpg)
+
 ## What it shows
 
 | ADK feature | Where |

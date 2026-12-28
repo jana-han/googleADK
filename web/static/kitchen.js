@@ -1,12 +1,5 @@
 // Kitchen screen: polls the kitchen's tickets and moves them along.
 const NEXT = { received: ["preparing", "Start preparing"], preparing: ["ready", "Mark ready"], ready: ["served", "Served"] };
-const EMOJI = {
-  "Butter Croissant": "🥐", "Avocado Toast": "🥑", "Bacon & Egg Roll": "🥓", "Spicy Chicken Burger": "🍔",
-  "Classic Beef Burger": "🍔", "Jalapeño Halloumi Wrap": "🌯", "Veggie Wrap": "🌯", "Margherita Flatbread": "🍕",
-  "Tomato Basil Soup": "🍅", "Fries": "🍟", "Peri-Peri Fries": "🍟", "Side Salad": "🥗", "Cola": "🥤",
-  "Iced Tea": "🍹", "Mango Lassi": "🥭", "Flat White": "☕", "Cappuccino": "☕", "Hot Chocolate": "🍫",
-  "Iced Latte": "🧋", "Fresh Lemonade": "🍋", "Chocolate Brownie": "🍫", "Lemon Cheesecake": "🍰",
-};
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const seen = new Set();
 let first = true;
@@ -19,7 +12,7 @@ function age(sec) {
 function line(key, qty) {
   const m = key.match(/^(.+) \(([^()]+)\)$/);
   const [item, up] = m ? [m[1], m[2]] : [key, ""];
-  return `<li><span class="q">${qty}×</span><span class="e">${EMOJI[item] || "🍽️"}</span><span>${esc(item)}${up ? ` <span class="up-tag">${esc(up)}</span>` : ""}</span></li>`;
+  return `<li><span class="q">${qty}×</span><span class="e art">${foodSvg(item)}</span><span>${esc(item)}${up ? ` <span class="up-tag">${esc(up)}</span>` : ""}</span></li>`;
 }
 
 function ticket(t) {

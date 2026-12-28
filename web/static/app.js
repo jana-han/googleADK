@@ -54,20 +54,11 @@ const AGENT_ICON = { cafe_host: "i-sparkle", menu_agent: "i-list", recommender_a
 const PERIOD_LABEL = { morning: "Breakfast", lunch: "Lunch", afternoon: "Afternoon", evening: "Evening" };
 const PERIOD_WORD = { morning: "breakfast", lunch: "lunch", afternoon: "afternoon", evening: "evening" };
 
-// Each menu item gets an emoji on a soft gradient for its category. Add an
-// "image" field to an item in cafe_agent/menu.py and the photo is used instead.
-const EMOJI = {
-  "Butter Croissant": "🥐", "Avocado Toast": "🥑", "Bacon & Egg Roll": "🥓",
-  "Spicy Chicken Burger": "🍔", "Classic Beef Burger": "🍔", "Jalapeño Halloumi Wrap": "🌯",
-  "Veggie Wrap": "🌯", "Margherita Flatbread": "🍕", "Tomato Basil Soup": "🍅",
-  "Fries": "🍟", "Peri-Peri Fries": "🍟", "Side Salad": "🥗",
-  "Cola": "🥤", "Iced Tea": "🍹", "Mango Lassi": "🥭", "Flat White": "☕", "Cappuccino": "☕",
-  "Hot Chocolate": "🍫", "Iced Latte": "🧋", "Fresh Lemonade": "🍋",
-  "Chocolate Brownie": "🍫", "Lemon Cheesecake": "🍰",
-};
-const CATEGORY_EMOJI = { breakfast: "🥐", mains: "🍽️", sides: "🍟", drinks: "🥤", desserts: "🍰" };
-const WEATHER_EMOJI = { clear: "☀️", cloudy: "⛅", rain: "🌧️", snow: "❄️", fog: "🌫️", storm: "⛈️" };
-const PRESET_EMOJI = { hot: "☀️", mild: "⛅", rainy: "🌧️", cold: "❄️" };
+// Each menu item is drawn on a tile tinted for its category (see art.js).
+// Add an "image" field to an item in cafe_agent/menu.py and the photo is used instead.
+const WEATHER_ICON = { clear: "i-sun", cloudy: "i-cloud", rain: "i-rain", snow: "i-snow", fog: "i-fog", storm: "i-storm" };
+const PRESET_ICON = { hot: "i-sun", mild: "i-cloud", rainy: "i-rain", cold: "i-snow" };
+const MOOD_ICON = { light: "i-leaf", hungry: "i-utensils", comfort: "i-bowl", treat: "i-cake", spicy: "i-chili", healthy: "i-apple", energy: "i-bolt" };
 // What a guest says when they tap a mood
 const MOOD_SAY = {
   light: "Something light, please",
@@ -79,9 +70,9 @@ const MOOD_SAY = {
   energy: "I need a pick-me-up",
 };
 const KITCHEN_STEPS = [
-  ["received", "🧾", "Received"],
-  ["preparing", "👩‍🍳", "Preparing"],
-  ["ready", "🛎️", "Ready"],
+  ["received", "i-receipt", "Received"],
+  ["preparing", "i-chef", "Preparing"],
+  ["ready", "i-bell", "Ready"],
 ];
 
 // The table comes from the QR code: /?table=4. It is kept for this tab.
@@ -139,7 +130,7 @@ function lineLabel(key) {
 function art(key, cls = "") {
   const item = splitLine(key)[0];
   const info = menu[item] || {};
-  const inner = info.image ? `<img src="${escapeHtml(info.image)}" alt="">` : EMOJI[item] || CATEGORY_EMOJI[info.category] || "🍽️";
+  const inner = info.image ? `<img src="${escapeHtml(info.image)}" alt="">` : foodSvg(item, info.category);
   return `<span class="art ${escapeHtml(info.category || "")} ${cls}" aria-hidden="true">${inner}</span>`;
 }
 
@@ -267,10 +258,10 @@ function contextChoice() {
   };
 }
 
-function weatherEmoji(ctx) {
+function weatherIcon(ctx) {
   const w = (ctx && ctx.weather) || {};
-  if (w.condition === "clear" && ctx.period === "evening") return "🌙";
-  return WEATHER_EMOJI[w.condition] || "🌤️";
+  if (w.condition === "clear" && ctx.period === "evening") return "i-moon";
+  return WEATHER_ICON[w.condition] || "i-sun";
 }
 
 function renderContext(ctx) {
@@ -282,9 +273,11 @@ function renderContext(ctx) {
     `<span class="ctx-pill"><strong>${escapeHtml(ctx.weekday)} ${escapeHtml(ctx.time)}</strong></span>` +
     `<span class="ctx-pill">${escapeHtml(PERIOD_LABEL[ctx.period] || ctx.period)}</span>` +
     (w.summary
-      ? `<span class="ctx-pill ${cls}" title="${w.source === "live" ? "Live weather at the café" : "Simulated weather"}">${weatherEmoji(ctx)} ${escapeHtml(w.summary)}</span>`
+      ? `<span class="ctx-pill ${cls}" title="${w.source === "live" ? "Live weather at the café" : "Simulated weather"}">${icon(weatherIcon(ctx))}${escapeHtml(w.summary)}</span>`
       : `<span class="ctx-pill" title="Live weather could not be loaded">Weather unavailable</span>`);
-  els.contextText.textContent = `${weatherEmoji(ctx)}  ${ctx.weekday} ${ctx.time} · ${w.summary || "weather unavailable"}`;
+  els.contextText.textContent = `${ctx.weekday} ${ctx.time} · ${w.summary || "weather unavailable"}`;
+  const ci = document.querySelector("#context-icon use");
+  if (ci) ci.setAttribute("href", `#${w.summary ? weatherIcon(ctx) : "i-clock"}`);
   renderGreeting();
 }
 
@@ -335,7 +328,7 @@ async function loadHistory() {
       <button class="btn btn-amber" data-say="My usual, please">Order it</button>`;
     els.usualCard.hidden = false;
   } else if (!insights.visits) {
-    els.usualCard.innerHTML = `<span class="art" aria-hidden="true">👋</span>
+    els.usualCard.innerHTML = `<span class="art plain" aria-hidden="true">${icon("i-smile")}</span>
       <div class="what"><div class="label">First visit</div><div class="items">Say hi and tell me your name.</div>
         <div class="sub">I’ll remember what you order and suggest it next time.</div></div>
       <button class="btn btn-amber" data-say="Hi!">Say hi</button>`;
@@ -422,13 +415,13 @@ function foodCard(item, { reason = "", badge = "", add = true, desc = false } = 
   const tags = (info.tags || []).filter((t) => t === "spicy" || t === "vegetarian");
   const placed = lastState.order_status === "placed";
   return `<div class="food-card">
-      <button type="button" class="art ${escapeHtml(info.category || "")}" data-say="Tell me about the ${escapeHtml(item)}" aria-label="Ask about the ${escapeHtml(item)}">${info.image ? `<img src="${escapeHtml(info.image)}" alt="">` : EMOJI[item] || "🍽️"}</button>
+      <button type="button" class="art ${escapeHtml(info.category || "")}" data-say="Tell me about the ${escapeHtml(item)}" aria-label="Ask about the ${escapeHtml(item)}">${info.image ? `<img src="${escapeHtml(info.image)}" alt="">` : foodSvg(item, info.category)}</button>
       ${badge ? `<span class="badge">${escapeHtml(badge)}</span>` : ""}
       <div class="name">${escapeHtml(item)}</div>
-      ${tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag ${t}">${t === "spicy" ? "🌶 spicy" : "🌱 veggie"}</span>`).join("")}</div>` : ""}
+      ${tags.length ? `<div class="tags">${tags.map((t) => `<span class="tag ${t}">${t === "spicy" ? `${icon("i-chili")}spicy` : `${icon("i-leaf")}veggie`}</span>`).join("")}</div>` : ""}
       ${reason ? `<div class="reason">${escapeHtml(reason)}</div>` : ""}
       ${desc && info.description ? `<div class="desc">${escapeHtml(info.description)}</div>` : ""}
-      ${desc && (info.upgrades || []).length ? `<div class="upg">✨ ${info.upgrades.map((u) => `${escapeHtml(u.name)} +${money(u.price)}`).join(" · ")}</div>` : ""}
+      ${desc && (info.upgrades || []).length ? `<div class="upg">${icon("i-sparkles")}<span>${info.upgrades.map((u) => `${escapeHtml(u.name)} +${money(u.price)}`).join(" · ")}</span></div>` : ""}
       <div class="foot"><span class="price">${money(info.price)}</span>
         ${add && !placed ? `<button type="button" class="add-btn" data-say="Add a ${escapeHtml(item)}" aria-label="Add a ${escapeHtml(item)}">${icon("i-plus")}</button>` : ""}</div>
     </div>`;
@@ -437,7 +430,7 @@ function foodCard(item, { reason = "", badge = "", add = true, desc = false } = 
 function renderMenu() {
   const cats = [...new Set(Object.values(menu).map((i) => i.category))];
   els.menuFilters.innerHTML = ["all", ...cats]
-    .map((c) => `<button type="button" class="chip ${c === menuFilter ? "active" : ""}" data-filter="${c}" aria-pressed="${c === menuFilter}">${c === "all" ? "All" : `${CATEGORY_EMOJI[c] || ""} ${c[0].toUpperCase() + c.slice(1)}`}</button>`)
+    .map((c) => `<button type="button" class="chip ${c === menuFilter ? "active" : ""}" data-filter="${c}" aria-pressed="${c === menuFilter}">${c === "all" ? "All" : `${c[0].toUpperCase() + c.slice(1)}`}</button>`)
     .join("");
   els.menuGrid.innerHTML = Object.entries(menu)
     .filter(([, i]) => menuFilter === "all" || i.category === menuFilter)
@@ -453,7 +446,7 @@ async function loadMenu() {
   }
   moods = data.moods || {};
   els.moodChips.innerHTML = Object.entries(moods)
-    .map(([k, m]) => `<button class="chip" data-say="${escapeHtml(MOOD_SAY[k] || m.label)}"><span class="chip-art">${m.emoji}</span>${escapeHtml(m.label)}</button>`)
+    .map(([k, m]) => `<button class="chip" data-say="${escapeHtml(MOOD_SAY[k] || m.label)}"><span class="chip-art">${icon(MOOD_ICON[k] || "i-sparkle")}</span>${escapeHtml(m.label)}</button>`)
     .join("");
   renderMenu();
 }
@@ -628,7 +621,7 @@ function takeCards() {
 
 function trackerHtml(orderId) {
   return `<div class="tracker" data-order="${escapeHtml(orderId)}">
-      <ol class="steps">${KITCHEN_STEPS.map(([k, e, label]) => `<li data-step="${k}"><span class="dot">${e}</span><span>${label}</span></li>`).join("")}</ol>
+      <ol class="steps">${KITCHEN_STEPS.map(([k, e, label]) => `<li data-step="${k}"><span class="dot">${icon(e)}</span><span>${label}</span></li>`).join("")}</ol>
       <p class="tracker-note">Sending to the kitchen…</p></div>`;
 }
 
@@ -673,17 +666,18 @@ function stopTracking(orderId) {
 }
 
 function kitchenNews(t) {
-  const text = t.status === "ready"
-    ? `🛎️ Your order ${t.order_id} is ready${t.table ? `, on its way to table ${t.table}` : ""}!`
-    : `👩‍🍳 The kitchen has started on your order ${t.order_id}.`;
+  const ready = t.status === "ready";
+  const text = ready
+    ? `Your order ${t.order_id} is ready${t.table ? `, on its way to table ${t.table}` : ""}!`
+    : `The kitchen has started on your order ${t.order_id}.`;
   const div = document.createElement("div");
   div.className = "kitchen-news";
-  div.textContent = text;
+  div.innerHTML = `${icon(ready ? "i-bell" : "i-chef")}<span>${escapeHtml(text)}</span>`;
   els.messages.appendChild(div);
   scrollToEnd(els.messages);
   if (!els.voice.hidden) {
-    els.voiceReply.textContent = text.replace(/^\S+ /, "");
-    if (speakReplies && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(text.replace(/^\S+ /, "")));
+    els.voiceReply.textContent = text;
+    if (speakReplies && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(text));
   }
 }
 
@@ -697,7 +691,7 @@ function setReplies(list) {
 }
 
 function moodReplies() {
-  return Object.entries(moods).map(([k, m]) => ({ label: `${m.emoji} ${m.label}`, say: MOOD_SAY[k] || m.label }));
+  return Object.entries(moods).map(([k, m]) => ({ label: m.label, say: MOOD_SAY[k] || m.label }));
 }
 
 function updateReplies() {
@@ -707,7 +701,7 @@ function updateReplies() {
   if (state.order_status === "placed") {
     setReplies([{ label: "Where's my order?", say: "Where's my order?", main: true }, { label: "My past orders", say: "What did I order before?" }]);
   } else if (state.order_status === "reviewing") {
-    setReplies([{ label: "✓ Confirm", say: "Confirm", main: true }, { label: "Add something else", say: "Show me the menu" }]);
+    setReplies([{ label: "Confirm order", say: "Confirm", main: true }, { label: "Add something else", say: "Show me the menu" }]);
   } else if (added && added.status === "added" && (added.upgrades || []).length) {
     const [first, ...others] = added.upgrades;
     setReplies([
@@ -1149,7 +1143,7 @@ window.addEventListener("hashchange", () => showView(location.hash.slice(1)));
     guests = g.guests;
     renderGuests();
     els.weatherSeg.innerHTML += Object.entries(g.weather_presets)
-      .map(([k, label]) => `<button type="button" role="radio" data-weather="${escapeHtml(k)}">${PRESET_EMOJI[k] || ""} ${escapeHtml(label)}</button>`)
+      .map(([k, label]) => `<button type="button" role="radio" data-weather="${escapeHtml(k)}">${icon(PRESET_ICON[k] || "i-cloud")}${escapeHtml(label)}</button>`)
       .join("");
     setSeg(els.weatherSeg, "weather", choice.weather);
     await loadMenu();
