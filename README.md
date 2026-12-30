@@ -39,3 +39,7 @@ The tests replace Gemini with a scripted model. Everything else is real ADK:
 agent transfer, tool calls, session state and `{placeholder}` injection.
 
 Keep `.env` out of Git.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
