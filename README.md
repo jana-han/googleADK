@@ -260,3 +260,7 @@ Dockerfile           Cloud Run image
 ```
 
 Keep `cafe_agent/.env` out of Git (it is in `.gitignore`).
+
+## License
+
+MIT. See [LICENSE](LICENSE).
