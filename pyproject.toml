@@ -1,0 +1,84 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "order-assistant-adk"
+version = "0.2.0"
+description = "A four-agent order assistant built with Google ADK: shared session state, guardrails, evals."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.11"
+dependencies = [
+    "google-adk>=2.17,<3",
+    "python-dotenv>=1.0",
+]
+
+[project.optional-dependencies]
+# Needed for `adk eval`.
+eval = ["google-adk[eval]>=2.17,<3"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+    "mypy>=1.10",
+]
+
+[tool.setuptools]
+packages = ["order_assistant_agent"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+# The Corner Café (cafe_agent, web, mcp_server.py, run_cafe.py and its tests) has its own
+# CI job (see .github/workflows/ci.yml); these lint and type settings cover the order assistant.
+extend-exclude = [
+    ".venv",
+    "cafe_agent",
+    "web",
+    "mcp_server.py",
+    "run_cafe.py",
+    "tests/conftest.py",
+    "tests/test_agent_flow.py",
+    "tests/test_api.py",
+    "tests/test_cafe_tools.py",
+    "tests/test_context.py",
+    "tests/test_history.py",
+    "tests/test_journey.py",
+    "tests/test_mcp.py",
+    "tests/test_offline_model.py",
+    "tests/test_recommender.py",
+    "tests/test_ui.py",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "S", "ANN"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101", "ANN"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+files = [
+    "order_assistant_agent",
+    "run_agent.py",
+    "evals",
+    "tests/__init__.py",
+    "tests/scripted.py",
+    "tests/test_tools.py",
+    "tests/test_end_to_end.py",
+    "tests/test_evals.py",
+    "tests/test_guardrails.py",
+]
+
+[[tool.mypy.overrides]]
+module = "tests.*"
+disallow_untyped_defs = false
+disallow_untyped_calls = false
+disallow_incomplete_defs = false
+disallow_any_generics = false

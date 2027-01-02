@@ -1,4 +1,20 @@
-# Corner Café: a multi-agent waiter built with Google ADK
+# Google ADK showcase
+
+[![CI](https://github.com/jana-han/googleADK/actions/workflows/ci.yml/badge.svg)](https://github.com/jana-han/googleADK/actions/workflows/ci.yml)
+
+Two multi-agent apps built with [Google's Agent Development Kit](https://adk.dev), side by side:
+
+- **[Corner Café](#corner-café-a-multi-agent-waiter)** (`cafe_agent/`, `web/`, `mcp_server.py`):
+  a café waiter with a phone-first web app, a kitchen screen, table QR codes and an MCP server.
+  It knows the time, the weather and each guest's usual order, and runs without an API key.
+- **[Order assistant](#order-assistant)** (`order_assistant_agent/`): a small reference agent for
+  production practice: business rules in code, guardrails, evals, per-agent cost logging and
+  strict lint and type checks.
+
+Each has its own dependencies, tests and CI job. `python -m pytest` runs both test suites
+when both sets of dependencies are installed.
+
+## Corner Café: a multi-agent waiter
 
 Four [Google ADK](https://google.github.io/adk-docs/) agents share one session and act as a café
 waiter. A guest scans the QR code on their table (or opens a link), and the waiter greets them, asks
@@ -8,7 +24,7 @@ guest can watch it being prepared.
 
 ![The guest journey on a phone: welcome, mood-based picks, the upgrade offer and the kitchen tracker](docs/journey-phone.jpg)
 
-## The guest journey
+### The guest journey
 
 1. **Scan and start.** Each table has a QR code (`/tables` prints them) that opens `/?table=4`.
    The table number stays with the session and goes on the kitchen ticket.
@@ -42,7 +58,7 @@ cafe_host (root)          get_guest_context · save_profile · set_mood · get_p
 └── checkout_agent        review_order · place_order · order_status   (confirm, then kitchen)
 ```
 
-## Time, weather, mood and order history
+### Time, weather, mood and order history
 
 | Signal | Where it comes from | What it changes |
 |---|---|---|
@@ -61,7 +77,7 @@ Two demo regulars come with a few weeks of history: **Priya** (flat white and cr
 morning, a spicy burger at lunch) and **Sam** (vegetarian: cappuccino and avocado toast, soup on cold
 days). Pick a guest, a time and the weather on the **You** tab and say "Hi!".
 
-## The web app
+### The web app
 
 The page is built for phones first, after a "personal food concierge" design: a cream and amber
 gradient, serif headings, a voice orb, mood and quick-reply chips, and food cards with prices.
@@ -76,7 +92,7 @@ gradient, serif headings, a voice orb, mood and quick-reply chips, and food card
 
 ![Desktop: chat with the upgrade offer, the order, and the agent trace](docs/desktop.jpg)
 
-### Look and feel
+#### Look and feel
 
 - **Colour:** warm neutrals with one saffron accent for actions, plus a colour for each agent. A
   dark theme follows the device setting.
@@ -91,7 +107,7 @@ gradient, serif headings, a voice orb, mood and quick-reply chips, and food card
 
 ![Dark theme on a phone: home, chat and menu](docs/dark.jpg)
 
-## What it shows
+### What it shows
 
 | ADK feature | Where |
 |---|---|
@@ -110,7 +126,7 @@ matching ("coke" → Cola, "a large cola" → Cola (Large)), "did you mean" for 
 burger"), suggestions that follow the guest's taste, and a checkout that reads the order back and
 waits for "confirm". The menu is dummy data in `cafe_agent/menu.py`.
 
-## Run it
+### Run it
 
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -142,8 +158,8 @@ Other ways to run it:
 
 ```bash
 adk web                     # ADK's own dev UI: pick "cafe_agent"
-python run_agent.py         # scripted conversation in the terminal
-python run_agent.py -i      # chat in the terminal
+python run_cafe.py          # scripted conversation in the terminal
+python run_cafe.py -i       # chat in the terminal
 ```
 
 Things to try: *"Hi!"*, *"I'm in the mood for something spicy"*, *"I'm starving, I'll have the
@@ -161,7 +177,7 @@ Settings (in `cafe_agent/.env` or the environment):
 | `CAFE_DB_PATH` | a file in the temp folder | the SQLite order history and kitchen tickets |
 | `CAFE_KITCHEN_AUTO` | on | `off` so tickets move only when the kitchen screen moves them |
 
-## Order through MCP
+### Order through MCP
 
 `mcp_server.py` serves the same four agents as an [MCP](https://modelcontextprotocol.io) server,
 so an MCP client such as Claude Code, Gemini CLI or an IDE can order from the waiter. It has two
@@ -194,17 +210,17 @@ keeps one conversation per MCP connection. Clients of the current MCP protocol s
 fresh connection, so with `to_mcp_server` the order would be forgotten after every message.
 Visits are kept in the server's memory and end when it stops.
 
-## Test it
+### Test it
 
 ```bash
 pip install -r requirements-dev.txt
 python -m playwright install chromium     # only for the browser test
-python -m pytest tests -q
+python -m pytest tests -q               # both projects' tests
 ```
 
-No API key needed. The suite covers:
+No API key needed. The café's tests are:
 
-- `test_tools.py`, `test_recommender.py`: the tools and the recommendation engine on their own
+- `test_cafe_tools.py`, `test_recommender.py`: the tools and the recommendation engine on their own
 - `test_context.py`, `test_history.py`: time of day, weather (with the API mocked), usual orders and history tools
 - `test_agent_flow.py`: a scripted model drives all four agents through the real ADK runner, and checks state and `{placeholder}` injection
 - `test_offline_model.py`: how the offline model reads guest messages
@@ -213,9 +229,9 @@ No API key needed. The suite covers:
 - `test_mcp.py`: a whole visit through an MCP client, in process and with the server started over stdio
 - `test_ui.py`: a browser walks the journey on the live page, from a table link to the kitchen screen, on desktop and phone (skipped if Playwright is not installed)
 
-CI runs all of these on every push (`.github/workflows/ci.yml`).
+CI runs these in the `cafe` job on every push (`.github/workflows/ci.yml`). The order assistant's checks run in the `check` job.
 
-## Deploy to Cloud Run
+### Deploy to Cloud Run
 
 ```bash
 gcloud run deploy corner-cafe --source . --region us-central1 --allow-unauthenticated \
@@ -238,7 +254,7 @@ Before you share a public link:
 - A public page spends your Gemini quota. Messages are capped at 500 characters. Add rate limiting,
   or put the service behind Identity-Aware Proxy, if you expect traffic.
 
-## Project layout
+### Project layout
 
 ```
 cafe_agent/
@@ -254,12 +270,147 @@ web/
   app.py             FastAPI server: session, chat (SSE), menu, history, kitchen, QR codes
   static/            guest app (index.html, app.js, styles.css), kitchen.html/.js, tables.html
 tests/               see "Test it"
-run_agent.py         terminal client
+run_cafe.py          terminal client
 mcp_server.py        MCP server: start_visit and say
 Dockerfile           Cloud Run image
 ```
 
 Keep `cafe_agent/.env` out of Git (it is in `.gitignore`).
+
+## Order assistant
+
+
+A small multi-agent app built with [Google's Agent Development Kit](https://adk.dev).
+Four agents share one session state to take an order, recommend add-ons and
+write a summary. It is a reference for the parts of an agent that matter once
+it leaves the demo stage: business rules in code, guardrails, evals, cost
+visibility and tests that run without an API key.
+
+```
+order_assistant (root)            save_profile
+├── catalog_agent                 show_menu, record_view, add_item, remove_item
+├── recommender_agent             recommend
+└── order_summary_agent           no tools; reads state through {placeholders}
+```
+
+What each piece does:
+
+- **Session state is the only thing the agents share.** Tools write it
+  (`order_assistant_agent/state.py` lists every key) and instructions read it
+  through `{placeholders}`. Placeholders are optional (`{name?}`), because a
+  required key that is missing from state raises a `KeyError`.
+- **The recommender uses three signals:** what is in the order (items bought
+  together), what the user looked at, and their taste preference.
+- **Money is computed in code.** Prices are whole cents and the total is
+  recalculated by the tools on every change. The summary agent only reads it.
+- **Users can change the order after the summary.** Every agent can hand off
+  to `catalog_agent`, so the conversation is never stuck on a tool-less agent.
+- **Guardrails run in code** (`guardrails.py`): a `before_tool_callback`
+  rejects oversized and control-character arguments, and logs each call by
+  argument name only, so personal data stays out of logs.
+- **Cost is visible per agent.** `observability.py` logs prompt, output and
+  total tokens after each model call, and each role can use its own model.
+
+### What's included
+
+```
+order_assistant_agent/
+├── agent.py            agent tree and instructions; build_root_agent() factory
+├── tools.py            tools the agents call (order rules and totals live here)
+├── catalog.py          mock menu, prices in cents, "bought together" table
+├── state.py            every session state key, in one place
+├── guardrails.py       before_tool_callback: argument checks and call logging
+├── observability.py    per-agent token usage logging
+└── config.py           model per agent role, from environment variables
+evals/
+├── generate_evalset.py builds the eval set with ADK's own classes
+├── order_assistant.evalset.json   four conversations for `adk eval`
+└── test_config.json    tool-matching criterion for the evals
+tests/                  33 tests, no API key needed (scripted model)
+run_agent.py            run a conversation from Python
+pyproject.toml          dependencies, ruff and mypy settings
+.github/workflows/      CI on Python 3.11, 3.12 and 3.13
+```
+
+### Who this is for
+
+| If you are | You get |
+|---|---|
+| Learning ADK | A small project that shows a root agent, sub-agents, tools, shared session state and `{placeholders}` working together, with the common traps explained. |
+| Starting a real agent project | A structure to copy: tools, callbacks and config in separate modules, an agent factory, and tests that need no API key. |
+| Leading an AI or product team | A concrete example of what moves an agent toward production: rules enforced in code, a guardrail, evals, cost visibility per agent, and CI. |
+| Reviewing agent code | A checklist in code form. Each practice is small enough to read in a few minutes and has a test. |
+
+### Run it
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -e ".[dev,eval]"
+
+cp order_assistant_agent/.env.example order_assistant_agent/.env
+# add your Gemini API key from Google AI Studio
+
+adk web               # web UI: pick "order_assistant_agent"
+python run_agent.py   # or a scripted conversation from Python; add -v for logs
+```
+
+Run both from this folder (the one that contains `order_assistant_agent/`).
+Try: "Hi, I'm Priya. I like spicy food. Add two Spicy Chicken Burgers. What goes with them?"
+
+#### Choose models per agent
+
+```bash
+ORDER_ASSISTANT_MODEL=gemini-2.5-flash            # all agents
+ORDER_ASSISTANT_SUMMARY_MODEL=gemini-2.5-flash-lite   # one role: ROOT, CATALOG, RECOMMENDER, SUMMARY
+```
+
+### Test it
+
+```bash
+pytest tests/test_tools.py tests/test_end_to_end.py tests/test_evals.py tests/test_guardrails.py   # 33 tests, no API key needed
+ruff check . && ruff format --check . && mypy
+```
+
+The tests replace Gemini with a scripted model. Everything else is real ADK:
+agent transfer, tool calls, session state and placeholder injection. CI runs
+the same checks on Python 3.11, 3.12 and 3.13.
+
+A scripted model ignores prompts, so tests cannot tell you whether Gemini
+follows the instructions. That is what the evals are for.
+
+### Evaluate it
+
+`evals/order_assistant.evalset.json` holds four short conversations. Each one
+states the tool calls that must happen and the session state the tools must
+leave behind, including the case where the user changes the order after the
+summary.
+
+```bash
+adk eval order_assistant_agent evals/order_assistant.evalset.json \
+  --config_file_path evals/test_config.json --print_detailed_results
+```
+
+This calls Gemini, so it needs your API key. Edit the cases in
+`evals/generate_evalset.py` and run `python evals/generate_evalset.py` to
+regenerate the JSON. Offline tests check that the eval set only names real
+tools and state keys, and that replaying its expected tool calls produces the
+state it expects.
+
+### Deploy
+
+```bash
+adk deploy cloud_run --project=YOUR_PROJECT --region=YOUR_REGION order_assistant_agent
+```
+
+### What this does not do
+
+- The catalog and the "bought together" table are mock data. Replace
+  `catalog.py` and the scoring in `tools.recommend` with your own services.
+- Sessions are in memory, so state is lost on restart. Use a persistent ADK
+  session service for anything real.
+- There is no authentication, payment or order submission. The summary is the
+  end of the flow.
 
 ## License
 

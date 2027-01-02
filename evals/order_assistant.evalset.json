@@ -1,0 +1,319 @@
+{
+  "eval_set_id": "order_assistant",
+  "name": "Order assistant",
+  "description": "Tool use and session state for the four-agent order assistant.",
+  "eval_cases": [
+    {
+      "evalId": "profile_with_taste",
+      "conversation": [
+        {
+          "invocationId": "t1",
+          "userContent": {
+            "parts": [
+              {
+                "text": "Hi, I'm Priya and I like spicy food."
+              }
+            ],
+            "role": "user"
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "args": {
+                  "name": "Priya",
+                  "taste": "spicy"
+                },
+                "name": "save_profile"
+              }
+            ],
+            "toolResponses": [],
+            "intermediateResponses": []
+          },
+          "creationTimestamp": 0.0
+        }
+      ],
+      "sessionInput": {
+        "appName": "order_assistant_agent",
+        "userId": "eval_user",
+        "state": {}
+      },
+      "creationTimestamp": 0.0,
+      "finalSessionState": {
+        "name": "Priya",
+        "taste": "spicy"
+      }
+    },
+    {
+      "evalId": "order_with_quantity",
+      "conversation": [
+        {
+          "invocationId": "t1",
+          "userContent": {
+            "parts": [
+              {
+                "text": "Hi, I'm Sam. No taste preference."
+              }
+            ],
+            "role": "user"
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "args": {
+                  "name": "Sam"
+                },
+                "name": "save_profile"
+              }
+            ],
+            "toolResponses": [],
+            "intermediateResponses": []
+          },
+          "creationTimestamp": 0.0
+        },
+        {
+          "invocationId": "t2",
+          "userContent": {
+            "parts": [
+              {
+                "text": "Add two Veggie Wraps please."
+              }
+            ],
+            "role": "user"
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "args": {
+                  "item": "Veggie Wrap",
+                  "quantity": 2
+                },
+                "name": "add_item"
+              }
+            ],
+            "toolResponses": [],
+            "intermediateResponses": []
+          },
+          "creationTimestamp": 0.0
+        }
+      ],
+      "sessionInput": {
+        "appName": "order_assistant_agent",
+        "userId": "eval_user",
+        "state": {}
+      },
+      "creationTimestamp": 0.0,
+      "finalSessionState": {
+        "cart": {
+          "Veggie Wrap": 2
+        },
+        "total": "16.00"
+      }
+    },
+    {
+      "evalId": "suggestions_use_order_and_taste",
+      "conversation": [
+        {
+          "invocationId": "t1",
+          "userContent": {
+            "parts": [
+              {
+                "text": "Hi, I'm Lee. I like spicy food."
+              }
+            ],
+            "role": "user"
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "args": {
+                  "name": "Lee",
+                  "taste": "spicy"
+                },
+                "name": "save_profile"
+              }
+            ],
+            "toolResponses": [],
+            "intermediateResponses": []
+          },
+          "creationTimestamp": 0.0
+        },
+        {
+          "invocationId": "t2",
+          "userContent": {
+            "parts": [
+              {
+                "text": "Add a Spicy Chicken Burger."
+              }
+            ],
+            "role": "user"
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "args": {
+                  "item": "Spicy Chicken Burger"
+                },
+                "name": "add_item"
+              }
+            ],
+            "toolResponses": [],
+            "intermediateResponses": []
+          },
+          "creationTimestamp": 0.0
+        },
+        {
+          "invocationId": "t3",
+          "userContent": {
+            "parts": [
+              {
+                "text": "What goes well with it?"
+              }
+            ],
+            "role": "user"
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "args": {},
+                "name": "recommend"
+              }
+            ],
+            "toolResponses": [],
+            "intermediateResponses": []
+          },
+          "creationTimestamp": 0.0
+        }
+      ],
+      "sessionInput": {
+        "appName": "order_assistant_agent",
+        "userId": "eval_user",
+        "state": {}
+      },
+      "creationTimestamp": 0.0,
+      "finalSessionState": {
+        "cart": {
+          "Spicy Chicken Burger": 1
+        },
+        "suggested": [
+          "Cola",
+          "Fries",
+          "Hot Wings"
+        ]
+      }
+    },
+    {
+      "evalId": "change_order_after_summary",
+      "conversation": [
+        {
+          "invocationId": "t1",
+          "userContent": {
+            "parts": [
+              {
+                "text": "Hi, I'm Kim."
+              }
+            ],
+            "role": "user"
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "args": {
+                  "name": "Kim"
+                },
+                "name": "save_profile"
+              }
+            ],
+            "toolResponses": [],
+            "intermediateResponses": []
+          },
+          "creationTimestamp": 0.0
+        },
+        {
+          "invocationId": "t2",
+          "userContent": {
+            "parts": [
+              {
+                "text": "Add one Fries."
+              }
+            ],
+            "role": "user"
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "args": {
+                  "item": "Fries"
+                },
+                "name": "add_item"
+              }
+            ],
+            "toolResponses": [],
+            "intermediateResponses": []
+          },
+          "creationTimestamp": 0.0
+        },
+        {
+          "invocationId": "t3",
+          "userContent": {
+            "parts": [
+              {
+                "text": "That's all. Please summarise my order."
+              }
+            ],
+            "role": "user"
+          },
+          "intermediateData": {
+            "toolUses": [],
+            "toolResponses": [],
+            "intermediateResponses": []
+          },
+          "creationTimestamp": 0.0
+        },
+        {
+          "invocationId": "t4",
+          "userContent": {
+            "parts": [
+              {
+                "text": "Actually, add a Cola too."
+              }
+            ],
+            "role": "user"
+          },
+          "intermediateData": {
+            "toolUses": [
+              {
+                "args": {
+                  "agent_name": "catalog_agent"
+                },
+                "name": "transfer_to_agent"
+              },
+              {
+                "args": {
+                  "item": "Cola"
+                },
+                "name": "add_item"
+              }
+            ],
+            "toolResponses": [],
+            "intermediateResponses": []
+          },
+          "creationTimestamp": 0.0
+        }
+      ],
+      "sessionInput": {
+        "appName": "order_assistant_agent",
+        "userId": "eval_user",
+        "state": {}
+      },
+      "creationTimestamp": 0.0,
+      "finalSessionState": {
+        "cart": {
+          "Fries": 1,
+          "Cola": 1
+        },
+        "total": "5.50"
+      }
+    }
+  ],
+  "creation_timestamp": 0.0
+}

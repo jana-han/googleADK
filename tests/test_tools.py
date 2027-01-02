@@ -1,88 +1,138 @@
-"""Unit tests for the tools, called directly with a fake ToolContext."""
+"""Unit tests for the tools and the catalog. No ADK runner involved."""
 
-from cafe_agent import tools
-from cafe_agent.menu import find_items, resolve_item
+from typing import Any, cast
 
+from google.adk.tools.tool_context import ToolContext
 
-def test_resolve_item_handles_case_and_aliases():
-    assert resolve_item("spicy chicken burger") == "Spicy Chicken Burger"
-    assert resolve_item("coke") == "Cola"
-    assert resolve_item("peri peri fries") == "Peri-Peri Fries"
-    assert resolve_item("Mystery Dish") is None
+from order_assistant_agent import state as keys
+from order_assistant_agent import tools
+from order_assistant_agent.catalog import find_item, format_price
 
 
-def test_find_items_prefers_the_longest_match():
-    found = [item for _, item in find_items("two peri-peri fries and some fries")]
-    assert found == ["Peri-Peri Fries", "Fries"]
+class FakeContext:
+    def __init__(self, **state: Any) -> None:
+        self.state: dict[str, Any] = dict(state)
 
 
-def test_add_item_tracks_quantity_and_total(ctx):
-    tools.add_item("fries", 2, ctx)
-    result = tools.add_item("Cola", 1, ctx)
-    assert ctx.state["cart"] == {"Fries": 2, "Cola": 1}
-    assert ctx.state["cart_total"] == 8.50
-    assert result["status"] == "added" and result["cart_total"] == 8.50
+def ctx(**state: Any) -> ToolContext:
+    return cast(ToolContext, FakeContext(**state))
 
 
-def test_add_item_rejects_unknown_items(ctx):
-    assert tools.add_item("Mystery Dish", 1, ctx)["status"] == "not_found"
-    assert ctx.state["cart"] == {}
+def state_of(context: ToolContext) -> dict[str, Any]:
+    return cast(FakeContext, context).state
 
 
-def test_unknown_items_get_close_matches(ctx):
-    result = tools.describe_item("burger", ctx)
-    assert result["status"] == "not_found"
-    assert result["did_you_mean"] == ["Spicy Chicken Burger", "Classic Beef Burger"]
-    assert "did_you_mean" not in tools.add_item("sushi", 1, ctx)
+def test_find_item_ignores_case_and_spacing() -> None:
+    item = find_item("  spicy   CHICKEN burger ")
+    assert item is not None
+    assert item.name == "Spicy Chicken Burger"
+    assert find_item("pizza") is None
 
 
-def test_add_item_caps_quantity(ctx):
-    tools.add_item("Fries", 50, ctx)
-    assert ctx.state["cart"]["Fries"] == tools.MAX_QUANTITY
+def test_format_price() -> None:
+    assert format_price(950) == "9.50"
+    assert format_price(300) == "3.00"
+    assert format_price(5) == "0.05"
 
 
-def test_remove_item_some_or_all(ctx):
-    tools.add_item("Fries", 3, ctx)
-    assert tools.remove_item("fries", 1, ctx)["quantity"] == 2
-    assert tools.remove_item("Fries", 0, ctx)["quantity"] == 0
-    assert ctx.state["cart"] == {} and ctx.state["cart_total"] == 0
-    assert tools.remove_item("Fries", 1, ctx)["status"] == "not_in_order"
+def test_save_profile_normalises_and_skips_blank_taste() -> None:
+    c = ctx()
+    assert tools.save_profile(" Priya ", c, taste="  Spicy ")["status"] == "saved"
+    assert state_of(c) == {keys.NAME: "Priya", keys.TASTE: "spicy"}
+
+    c2 = ctx()
+    tools.save_profile("Sam", c2, taste="   ")
+    assert keys.TASTE not in state_of(c2)
+    assert tools.save_profile("  ", c2)["status"] == "invalid"
 
 
-def test_describe_item_records_views_once(ctx):
-    tools.describe_item("halloumi wrap", ctx)
-    tools.describe_item("Jalapeño Halloumi Wrap", ctx)
-    assert ctx.state["viewed"] == ["Jalapeño Halloumi Wrap"]
+def test_add_item_merges_quantities_and_computes_total() -> None:
+    c = ctx()
+    tools.add_item("fries", c, quantity=2)
+    result = tools.add_item("FRIES", c)
+    assert result["status"] == "added"
+    assert state_of(c)[keys.CART] == {"Fries": 3}
+    assert state_of(c)[keys.TOTAL] == "9.00"
 
 
-def test_save_profile_normalizes_taste(ctx):
-    tools.save_profile("priya", "I love spicy food", ctx)
-    assert ctx.state["name"] == "Priya" and ctx.state["taste"] == "spicy"
-    tools.save_profile("", "", ctx)  # empty values keep what is there
-    assert ctx.state["name"] == "Priya"
+def test_add_item_rejects_unknown_item_and_bad_quantity() -> None:
+    c = ctx()
+    assert tools.add_item("pizza", c)["status"] == "not_found"
+    assert "Fries" in tools.add_item("pizza", c)["menu"]
+    for bad in (0, -1, tools.MAX_QUANTITY + 1):
+        assert tools.add_item("Fries", c, quantity=bad)["status"] == "invalid_quantity"
+    assert keys.CART not in state_of(c)
 
 
-def test_show_menu_filters_by_category():
-    assert list(tools.show_menu("drinks")["menu"]) == ["drinks"]
-    assert len(tools.show_menu("")["menu"]) == 5
+def test_add_item_enforces_order_size_limit() -> None:
+    c = ctx(**{keys.CART: {"Fries": tools.MAX_UNITS}})
+    assert tools.add_item("Cola", c)["status"] == "cart_full"
+    assert state_of(c)[keys.CART] == {"Fries": tools.MAX_UNITS}
 
 
-def test_checkout_needs_review_then_places(ctx):
-    assert tools.place_order(ctx)["status"] == "empty"
-    tools.add_item("Veggie Wrap", 1, ctx)
-    assert tools.place_order(ctx)["status"] == "needs_review"
-    review = tools.review_order(ctx)
-    assert review["status"] == "ready" and review["total"] == 8.00
-    placed = tools.place_order(ctx)
-    assert placed["status"] == "placed" and placed["order_id"].startswith("CC-")
-    # a placed order is locked
-    assert tools.add_item("Fries", 1, ctx)["status"] == "order_closed"
-    assert tools.place_order(ctx)["status"] == "order_closed"
+def test_remove_item_decrements_then_deletes() -> None:
+    c = ctx()
+    tools.add_item("Cola", c, quantity=2)
+    assert tools.remove_item("cola", c)["status"] == "removed"
+    assert state_of(c)[keys.CART] == {"Cola": 1}
+    assert state_of(c)[keys.TOTAL] == "2.50"
+    tools.remove_item("Cola", c, quantity=5)
+    assert state_of(c)[keys.CART] == {}
+    assert state_of(c)[keys.TOTAL] == "0.00"
+    assert tools.remove_item("Cola", c)["status"] == "not_in_cart"
 
 
-def test_changing_the_order_after_review_requires_a_new_review(ctx):
-    tools.add_item("Veggie Wrap", 1, ctx)
-    tools.review_order(ctx)
-    tools.add_item("Fries", 1, ctx)
-    assert ctx.state["order_status"] == "open"
-    assert tools.place_order(ctx)["status"] == "needs_review"
+def test_record_view_dedupes_and_keeps_order() -> None:
+    c = ctx()
+    for name in ("fries", "Cola", "FRIES"):
+        tools.record_view(name, c)
+    assert state_of(c)[keys.VIEWED] == ["Fries", "Cola"]
+    assert tools.record_view("pizza", c)["status"] == "not_found"
+
+
+def test_recommend_needs_an_order() -> None:
+    c = ctx(**{keys.TASTE: "spicy", keys.VIEWED: ["Cola"]})
+    assert tools.recommend(c) == {"status": "empty_cart", "suggestions": []}
+
+
+def test_recommend_uses_the_cart_views_and_taste() -> None:
+    c = ctx(
+        **{
+            keys.CART: {"Veggie Wrap": 1},
+            keys.VIEWED: ["Hot Wings"],
+            keys.TASTE: "spicy",
+        }
+    )
+    result = tools.recommend(c)
+    reasons = {s["item"]: s["reason"] for s in result["suggestions"]}
+    # Scores: Iced Tea 3 (paired), Hot Wings 2 + 1 (viewed, spicy), Burger 1 (spicy).
+    # Ties break alphabetically.
+    assert list(reasons) == ["Hot Wings", "Iced Tea", "Spicy Chicken Burger"]
+    assert reasons["Hot Wings"] == "you looked at it"
+    assert reasons["Iced Tea"] == "goes with Veggie Wrap"
+    assert reasons["Spicy Chicken Burger"] == "matches your spicy preference"
+
+
+def test_recommend_never_suggests_items_already_in_the_cart() -> None:
+    c = ctx(**{keys.CART: {"Spicy Chicken Burger": 1, "Fries": 1}})
+    names = [s["item"] for s in tools.recommend(c)["suggestions"]]
+    assert "Fries" not in names
+    assert names == ["Cola"]
+
+
+def test_recommend_stops_at_three() -> None:
+    c = ctx(
+        **{
+            keys.CART: {"Veggie Wrap": 1},
+            keys.VIEWED: ["Hot Wings", "Fries", "Cola", "Spicy Chicken Burger"],
+        }
+    )
+    assert len(tools.recommend(c)["suggestions"]) == tools.MAX_SUGGESTIONS
+
+
+def test_adding_a_suggested_item_removes_it_from_suggested() -> None:
+    c = ctx(**{keys.CART: {"Spicy Chicken Burger": 1}})
+    tools.recommend(c)
+    assert state_of(c)[keys.SUGGESTED] == ["Cola", "Fries"]
+    tools.add_item("Fries", c)
+    assert state_of(c)[keys.SUGGESTED] == ["Cola"]
