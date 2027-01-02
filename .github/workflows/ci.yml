@@ -20,7 +20,7 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - name: Install
-        run: pip install -e ".[dev,eval]"
+        run: pip install -e ".[dev,eval,web]"
       - name: Lint
         run: ruff check .
       - name: Format
