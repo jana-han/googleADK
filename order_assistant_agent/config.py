@@ -16,6 +16,7 @@ from dotenv import load_dotenv
 load_dotenv(Path(__file__).parent / ".env")
 
 DEFAULT_MODEL = "gemini-2.5-flash"
+CURRENCY = os.getenv("ORDER_ASSISTANT_CURRENCY", "$")  # symbol shown before prices in the web UI
 ROLES = ("root", "catalog", "recommender", "summary")
 
 
@@ -28,3 +29,9 @@ def model_for(role: str) -> str:
         or os.getenv("ORDER_ASSISTANT_MODEL")
         or DEFAULT_MODEL
     )
+
+
+def has_credentials() -> bool:
+    """True when a Gemini API key or Vertex AI is configured."""
+    uses_vertex = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").upper() in {"1", "TRUE"}
+    return uses_vertex or bool(os.getenv("GOOGLE_API_KEY"))

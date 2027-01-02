@@ -48,7 +48,8 @@ evals/
 ├── generate_evalset.py builds the eval set with ADK's own classes
 ├── order_assistant.evalset.json   four conversations for `adk eval`
 └── test_config.json    tool-matching criterion for the evals
-tests/                  33 tests, no API key needed (scripted model)
+webapp/                 web interface: FastAPI server, offline demo, static UI
+tests/                  62 tests, no API key needed (scripted model)
 run_agent.py            run a conversation from Python
 pyproject.toml          dependencies, ruff and mypy settings
 .github/workflows/      CI on Python 3.11, 3.12 and 3.13
@@ -68,7 +69,7 @@ pyproject.toml          dependencies, ruff and mypy settings
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -e ".[dev,eval]"
+pip install -e ".[dev,eval,web]"
 
 cp order_assistant_agent/.env.example order_assistant_agent/.env
 # add your Gemini API key from Google AI Studio
@@ -86,6 +87,33 @@ Try: "Hi, I'm Priya. I like spicy food. Add two Spicy Chicken Burgers. What goes
 ORDER_ASSISTANT_MODEL=gemini-2.5-flash            # all agents
 ORDER_ASSISTANT_SUMMARY_MODEL=gemini-2.5-flash-lite   # one role: ROOT, CATALOG, RECOMMENDER, SUMMARY
 ```
+
+## Web interface
+
+<p align="center">
+  <img src="docs/web-light.png" alt="Chat on the left, live order card on the right" width="620">
+  <img src="docs/web-mobile-dark.png" alt="On a phone the order slides up as a sheet, shown in dark mode" width="170">
+</p>
+
+A chat beside a live order card. The total rolls as the order changes, and the
+suggestions and menu in the card have Add buttons that send the request through
+the chat. It follows the system light or dark setting, works on phones (the order
+becomes a sheet) and respects reduced motion.
+
+```bash
+python -m webapp          # http://127.0.0.1:8000
+python -m webapp --demo   # force the offline demo
+```
+
+With a Gemini key it talks to the real agents. Without one it starts in **demo
+mode**: a scripted concierge reads simple phrases and calls the same tools, so
+the order, totals and suggestions are real but the wording is not from a model.
+The page says which mode it is in.
+
+It is built for local use. There is no sign-in or rate limit, so put both in
+front of it before you expose it (live mode spends your API quota). Sessions
+live in memory and the 200 most recent are kept. Messages are capped at 500
+characters, and the page sends a strict content security policy.
 
 ## Test it
 
