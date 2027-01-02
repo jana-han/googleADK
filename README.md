@@ -1,5 +1,7 @@
 # Order assistant (Google ADK)
 
+[![CI](https://github.com/jana-han/googleADK/actions/workflows/ci.yml/badge.svg)](https://github.com/jana-han/googleADK/actions/workflows/ci.yml)
+
 A small multi-agent app built with [Google's Agent Development Kit](https://adk.dev).
 Four agents share one session state to take an order, recommend add-ons and
 write a summary. It is a reference for the parts of an agent that matter once
@@ -30,6 +32,36 @@ What each piece does:
   argument name only, so personal data stays out of logs.
 - **Cost is visible per agent.** `observability.py` logs prompt, output and
   total tokens after each model call, and each role can use its own model.
+
+## What's included
+
+```
+order_assistant_agent/
+├── agent.py            agent tree and instructions; build_root_agent() factory
+├── tools.py            tools the agents call (order rules and totals live here)
+├── catalog.py          mock menu, prices in cents, "bought together" table
+├── state.py            every session state key, in one place
+├── guardrails.py       before_tool_callback: argument checks and call logging
+├── observability.py    per-agent token usage logging
+└── config.py           model per agent role, from environment variables
+evals/
+├── generate_evalset.py builds the eval set with ADK's own classes
+├── order_assistant.evalset.json   four conversations for `adk eval`
+└── test_config.json    tool-matching criterion for the evals
+tests/                  33 tests, no API key needed (scripted model)
+run_agent.py            run a conversation from Python
+pyproject.toml          dependencies, ruff and mypy settings
+.github/workflows/      CI on Python 3.11, 3.12 and 3.13
+```
+
+## Who this is for
+
+| If you are | You get |
+|---|---|
+| Learning ADK | A small project that shows a root agent, sub-agents, tools, shared session state and `{placeholders}` working together, with the common traps explained. |
+| Starting a real agent project | A structure to copy: tools, callbacks and config in separate modules, an agent factory, and tests that need no API key. |
+| Leading an AI or product team | A concrete example of what moves an agent toward production: rules enforced in code, a guardrail, evals, cost visibility per agent, and CI. |
+| Reviewing agent code | A checklist in code form. Each practice is small enough to read in a few minutes and has a test. |
 
 ## Run it
 
