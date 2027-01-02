@@ -1,44 +1,106 @@
 # Order assistant (Google ADK)
 
-A recommendation agent: four agents sharing one session state.
+A small multi-agent app built with [Google's Agent Development Kit](https://adk.dev).
+Four agents share one session state to take an order, recommend add-ons and
+write a summary. It is a reference for the parts of an agent that matter once
+it leaves the demo stage: business rules in code, guardrails, evals, cost
+visibility and tests that run without an API key.
 
 ```
-order_assistant (root)
-├── catalog_agent         show_menu, record_view, add_item
-├── recommender_agent     recommend
-└── order_summary_agent   no tools, reads state through {placeholders}
+order_assistant (root)            save_profile
+├── catalog_agent                 show_menu, record_view, add_item, remove_item
+├── recommender_agent             recommend
+└── order_summary_agent           no tools; reads state through {placeholders}
 ```
+
+What each piece does:
+
+- **Session state is the only thing the agents share.** Tools write it
+  (`order_assistant_agent/state.py` lists every key) and instructions read it
+  through `{placeholders}`. Placeholders are optional (`{name?}`), because a
+  required key that is missing from state raises a `KeyError`.
+- **The recommender uses three signals:** what is in the order (items bought
+  together), what the user looked at, and their taste preference.
+- **Money is computed in code.** Prices are whole cents and the total is
+  recalculated by the tools on every change. The summary agent only reads it.
+- **Users can change the order after the summary.** Every agent can hand off
+  to `catalog_agent`, so the conversation is never stuck on a tool-less agent.
+- **Guardrails run in code** (`guardrails.py`): a `before_tool_callback`
+  rejects oversized and control-character arguments, and logs each call by
+  argument name only, so personal data stays out of logs.
+- **Cost is visible per agent.** `observability.py` logs prompt, output and
+  total tokens after each model call, and each role can use its own model.
 
 ## Run it
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
-pip install -r requirements.txt
+pip install -e ".[dev,eval]"
 
 cp order_assistant_agent/.env.example order_assistant_agent/.env
-# edit .env and add your Gemini API key from Google AI Studio
+# add your Gemini API key from Google AI Studio
 
-adk web            # web UI: pick "order_assistant_agent"
-python run_agent.py   # or run a scripted conversation from Python
+adk web               # web UI: pick "order_assistant_agent"
+python run_agent.py   # or a scripted conversation from Python; add -v for logs
 ```
 
 Run both from this folder (the one that contains `order_assistant_agent/`).
+Try: "Hi, I'm Priya. I like spicy food. Add two Spicy Chicken Burgers. What goes with them?"
 
-Try: "Hi, I'm Priya. I like spicy food. What do you have?"
-Then pick the Spicy Chicken Burger and ask what goes with it.
-
-## Test it (no API key needed)
+### Choose models per agent
 
 ```bash
-pip install pytest
-python -m pytest tests -q
+ORDER_ASSISTANT_MODEL=gemini-2.5-flash            # all agents
+ORDER_ASSISTANT_SUMMARY_MODEL=gemini-2.5-flash-lite   # one role: ROOT, CATALOG, RECOMMENDER, SUMMARY
+```
+
+## Test it
+
+```bash
+pytest           # 33 tests, no API key needed
+ruff check . && ruff format --check . && mypy
 ```
 
 The tests replace Gemini with a scripted model. Everything else is real ADK:
-agent transfer, tool calls, session state and `{placeholder}` injection.
+agent transfer, tool calls, session state and placeholder injection. CI runs
+the same checks on Python 3.11, 3.12 and 3.13.
 
-Keep `.env` out of Git.
+A scripted model ignores prompts, so tests cannot tell you whether Gemini
+follows the instructions. That is what the evals are for.
+
+## Evaluate it
+
+`evals/order_assistant.evalset.json` holds four short conversations. Each one
+states the tool calls that must happen and the session state the tools must
+leave behind, including the case where the user changes the order after the
+summary.
+
+```bash
+adk eval order_assistant_agent evals/order_assistant.evalset.json \
+  --config_file_path evals/test_config.json --print_detailed_results
+```
+
+This calls Gemini, so it needs your API key. Edit the cases in
+`evals/generate_evalset.py` and run `python evals/generate_evalset.py` to
+regenerate the JSON. Offline tests check that the eval set only names real
+tools and state keys, and that replaying its expected tool calls produces the
+state it expects.
+
+## Deploy
+
+```bash
+adk deploy cloud_run --project=YOUR_PROJECT --region=YOUR_REGION order_assistant_agent
+```
+
+## What this does not do
+
+- The catalog and the "bought together" table are mock data. Replace
+  `catalog.py` and the scoring in `tools.recommend` with your own services.
+- Sessions are in memory, so state is lost on restart. Use a persistent ADK
+  session service for anything real.
+- There is no authentication, payment or order submission. The summary is the
+  end of the flow.
 
 ## License
 
