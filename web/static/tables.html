@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Table QR codes · Corner Café</title>
+  <meta name="theme-color" content="#f8f6f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="page">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-cup" viewBox="0 0 24 24"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 2.8c-.6.8-.6 1.6 0 2.4M12 2.8c-.6.8-.6 1.6 0 2.4M4 21.5h12"/></symbol></defs></svg>
+  <main class="page-main">
+    <header class="page-head">
+      <div>
+        <p class="eyebrow"><svg aria-hidden="true"><use href="#i-cup"/></svg>Corner Café</p>
+        <h1 class="page-title">Scan to order</h1>
+      </div>
+      <div class="page-actions">
+        <button class="btn btn-soft" onclick="window.print()">Print</button>
+        <a class="btn btn-dark" href="/kitchen">Kitchen screen</a>
+      </div>
+    </header>
+    <p class="small muted">One QR code per table. Scanning it opens the café’s waiter for that table, and orders show the table number in the kitchen. Put the server on a public address (Cloud Run, for example) so phones can reach it.</p>
+    <div class="qr-grid" id="grid"></div>
+  </main>
+  <script>
+    fetch("/api/tables").then((r) => r.json()).then(({ tables }) => {
+      document.getElementById("grid").innerHTML = tables.map((t) => `
+        <a class="qr-card" href="${t.url}">
+          <span class="qr-table">Table ${t.table}</span>
+          <img src="${t.qr}" alt="QR code for table ${t.table}" width="180" height="180">
+          <span class="qr-cta">Scan to meet your waiter</span>
+        </a>`).join("");
+    });
+  </script>
+</body>
+</html>

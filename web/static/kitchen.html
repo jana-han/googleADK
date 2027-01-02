@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kitchen · Corner Café</title>
+  <meta name="theme-color" content="#f8f6f2" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#12100e" media="(prefers-color-scheme: dark)">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body class="page">
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><symbol id="i-cup" viewBox="0 0 24 24"><path d="M4 9h12v5a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5z"/><path d="M16 10.5h1.5a2.5 2.5 0 0 1 0 5H16M8 2.8c-.6.8-.6 1.6 0 2.4M12 2.8c-.6.8-.6 1.6 0 2.4M4 21.5h12"/></symbol></defs></svg>
+  <main class="page-main">
+    <header class="page-head">
+      <div>
+        <p class="eyebrow"><svg aria-hidden="true"><use href="#i-cup"/></svg>Corner Café</p>
+        <h1 class="page-title">Kitchen</h1>
+      </div>
+      <div class="page-actions">
+        <span class="live-dot" id="live">Live</span>
+        <a class="btn btn-soft" href="/tables">Table QR codes</a>
+        <a class="btn btn-dark" href="/">Guest app</a>
+      </div>
+    </header>
+    <p class="small muted kitchen-hint">Orders appear here the moment a guest confirms. Tap a ticket’s button to move it on; in the demo they also move on by themselves.</p>
+    <div class="board" id="board">
+      <section class="lane" data-lane="received"><h2>New <span class="count"></span></h2><div class="tickets"></div></section>
+      <section class="lane" data-lane="preparing"><h2>Preparing <span class="count"></span></h2><div class="tickets"></div></section>
+      <section class="lane" data-lane="ready"><h2>Ready <span class="count"></span></h2><div class="tickets"></div></section>
+    </div>
+  </main>
+  <script src="/static/art.js"></script>
+  <script src="/static/kitchen.js"></script>
+</body>
+</html>

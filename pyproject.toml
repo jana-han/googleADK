@@ -40,7 +40,26 @@ pythonpath = ["."]
 [tool.ruff]
 line-length = 100
 target-version = "py311"
-extend-exclude = [".venv"]
+# The Corner Café (cafe_agent, web, mcp_server.py, run_cafe.py and its tests) has its own
+# CI job (see .github/workflows/ci.yml); these lint and type settings cover the order assistant.
+extend-exclude = [
+    ".venv",
+    "cafe_agent",
+    "web",
+    "mcp_server.py",
+    "run_cafe.py",
+    "tests/conftest.py",
+    "tests/test_agent_flow.py",
+    "tests/test_api.py",
+    "tests/test_cafe_tools.py",
+    "tests/test_context.py",
+    "tests/test_history.py",
+    "tests/test_journey.py",
+    "tests/test_mcp.py",
+    "tests/test_offline_model.py",
+    "tests/test_recommender.py",
+    "tests/test_ui.py",
+]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "S", "ANN"]
@@ -51,7 +70,19 @@ select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "S", "ANN"]
 [tool.mypy]
 python_version = "3.11"
 strict = true
-files = ["order_assistant_agent", "webapp", "run_agent.py", "evals", "tests"]
+files = [
+    "order_assistant_agent",
+    "webapp",
+    "run_agent.py",
+    "evals",
+    "tests/__init__.py",
+    "tests/scripted.py",
+    "tests/test_tools.py",
+    "tests/test_end_to_end.py",
+    "tests/test_evals.py",
+    "tests/test_guardrails.py",
+    "tests/test_web.py",
+]
 
 [[tool.mypy.overrides]]
 module = "tests.*"

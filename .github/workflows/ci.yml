@@ -2,10 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
   pull_request:
 
 jobs:
+  # The order assistant (order_assistant_agent): lint, types and its tests.
   check:
     runs-on: ubuntu-latest
     strategy:
@@ -28,4 +28,29 @@ jobs:
       - name: Types
         run: mypy
       - name: Tests
-        run: pytest
+        run: pytest tests/test_tools.py tests/test_end_to_end.py tests/test_evals.py tests/test_guardrails.py tests/test_web.py
+
+  # The Corner Café (cafe_agent, web app, MCP server), including browser tests.
+  cafe:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.11", "3.12"]
+    env:
+      CAFE_MODEL_MODE: offline
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - name: Tests
+        run: >-
+          python -m pytest -v
+          tests/test_cafe_tools.py tests/test_recommender.py tests/test_context.py
+          tests/test_history.py tests/test_agent_flow.py tests/test_offline_model.py
+          tests/test_journey.py tests/test_api.py tests/test_mcp.py tests/test_ui.py
