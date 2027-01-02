@@ -1,170 +1,127 @@
 """Order assistant built with Google ADK.
 
 Four agents share one session state:
-  order_assistant (root) -> catalog_agent, recommender_agent, order_summary_agent
+
+    order_assistant (root)
+    ├── catalog_agent          show_menu, record_view, add_item, remove_item
+    ├── recommender_agent      recommend
+    └── order_summary_agent    no tools; reads state through {placeholders}
+
+ADK looks for the module-level `root_agent` at the bottom of this file. Use
+build_root_agent() when you need a fresh tree, for example in tests, because an
+agent can only have one parent.
 """
 
+from collections.abc import Mapping
+
 from google.adk.agents import LlmAgent
-from google.adk.tools import ToolContext
+from google.adk.models.base_llm import BaseLlm
 
-MODEL = "gemini-2.5-flash"
+from .config import model_for
+from .guardrails import enforce_input_hygiene
+from .observability import log_model_usage
+from .tools import add_item, recommend, record_view, remove_item, save_profile, show_menu
 
-# ---------------------------------------------------------------------------
-# Mock data. In production, replace these with your catalog and your
-# recommendation service.
-# ---------------------------------------------------------------------------
+ModelSpec = str | BaseLlm
 
-MENU = {
-    "Spicy Chicken Burger": 9.50,
-    "Veggie Wrap": 8.00,
-    "Fries": 3.00,
-    "Cola": 2.50,
-    "Iced Tea": 2.80,
-}
+ROOT_INSTRUCTION = (
+    "You are the front door for an ordering assistant. Greet the user, ask for their "
+    "name and an optional taste preference such as spicy or vegetarian, then call "
+    "save_profile. After that, hand off: catalog_agent for the menu and for adding or "
+    "removing items, recommender_agent for suggestions, order_summary_agent when the "
+    "user is finished. Never suggest items yourself."
+)
 
-# A lookup table standing in for a real recommendation model.
-PAIRS = {
-    "Spicy Chicken Burger": ["Fries", "Cola"],
-    "Veggie Wrap": ["Iced Tea"],
-    "Fries": ["Cola"],
-}
+CATALOG_INSTRUCTION = (
+    "You manage the menu and the order. Call show_menu before describing items and only "
+    "use item names it returned. When the user asks about an item, call record_view. "
+    "When they choose an item, call add_item. When they drop one, call remove_item. "
+    "Quantity defaults to 1. If a tool returns not_found, offer the menu names it "
+    "returned. If the user asks for suggestions, hand off to recommender_agent. If they "
+    "are finished, hand off to order_summary_agent."
+)
+
+RECOMMENDER_INSTRUCTION = (
+    "Call recommend and present each suggestion with its reason. Do not invent items "
+    "or reasons. If the status is empty_cart, hand off to catalog_agent so the user can "
+    "add something first. If the user wants a suggested item, hand off to catalog_agent "
+    "to add it. If they are finished, hand off to order_summary_agent."
+)
+
+# {name?}, {taste?} and so on are optional placeholders. Without the question mark,
+# a key that is not in session state yet raises a KeyError and the agent fails.
+SUMMARY_INSTRUCTION = (
+    "Write a short order summary for the customer using only these values.\n"
+    "Name: {name?}\n"
+    "Taste preference: {taste?}\n"
+    "Items (name: quantity): {cart?}\n"
+    "Total: {total?}\n"
+    "Suggested but not added: {suggested?}\n"
+    "Do not calculate or change the total. If the order is empty, say so. "
+    "If the user wants to change the order, hand off to catalog_agent."
+)
 
 
-# ---------------------------------------------------------------------------
-# Tools. The docstring and type hints are what the model reads, so keep them
-# clear. Every tool returns a dict.
-# ---------------------------------------------------------------------------
+def build_catalog_agent(model: ModelSpec | None = None) -> LlmAgent:
+    return LlmAgent(
+        name="catalog_agent",
+        model=model or model_for("catalog"),
+        description=(
+            "Shows the menu, records items the user looks at, and adds or removes "
+            "items in the order."
+        ),
+        instruction=CATALOG_INSTRUCTION,
+        tools=[show_menu, record_view, add_item, remove_item],
+        before_tool_callback=enforce_input_hygiene,
+        after_model_callback=log_model_usage,
+    )
 
 
-def show_menu() -> dict:
-    """Returns every item that can be ordered, with its price.
+def build_recommender_agent(model: ModelSpec | None = None) -> LlmAgent:
+    return LlmAgent(
+        name="recommender_agent",
+        model=model or model_for("recommender"),
+        description="Suggests add-ons once the user has at least one item in the order.",
+        instruction=RECOMMENDER_INSTRUCTION,
+        tools=[recommend],
+        before_tool_callback=enforce_input_hygiene,
+        after_model_callback=log_model_usage,
+    )
 
-    Returns:
-        A dict with a status and an items mapping of name to price.
-    """
-    return {"status": "success", "items": MENU}
+
+def build_order_summary_agent(model: ModelSpec | None = None) -> LlmAgent:
+    # No tools on purpose: it can read the order but cannot change it.
+    return LlmAgent(
+        name="order_summary_agent",
+        model=model or model_for("summary"),
+        description="Writes the final order summary once the user is done choosing.",
+        instruction=SUMMARY_INSTRUCTION,
+        after_model_callback=log_model_usage,
+    )
 
 
-def save_profile(name: str, taste: str, tool_context: ToolContext) -> dict:
-    """Saves the user's name and optional taste preference.
+def build_root_agent(models: Mapping[str, ModelSpec] | None = None) -> LlmAgent:
+    """Builds the full agent tree.
 
     Args:
-        name: The user's name.
-        taste: A taste preference such as "spicy". Pass an empty string if none.
-
-    Returns:
-        A dict with a status.
+        models: Optional model per role ("root", "catalog", "recommender",
+            "summary"). A role that is missing uses the configured default.
     """
-    tool_context.state["name"] = name
-    if taste:
-        tool_context.state["taste"] = taste
-    return {"status": "saved"}
+    chosen = models or {}
+    return LlmAgent(
+        name="order_assistant",
+        model=chosen.get("root") or model_for("root"),
+        description="Front door for an ordering assistant.",
+        instruction=ROOT_INSTRUCTION,
+        tools=[save_profile],
+        sub_agents=[
+            build_catalog_agent(chosen.get("catalog")),
+            build_recommender_agent(chosen.get("recommender")),
+            build_order_summary_agent(chosen.get("summary")),
+        ],
+        before_tool_callback=enforce_input_hygiene,
+        after_model_callback=log_model_usage,
+    )
 
 
-def record_view(item: str, tool_context: ToolContext) -> dict:
-    """Records that the user looked at an item.
-
-    Args:
-        item: The exact item name from the menu.
-
-    Returns:
-        A dict with a status and the item.
-    """
-    viewed = tool_context.state.get("viewed", [])
-    # Assign a new list so the change is tracked in session state.
-    tool_context.state["viewed"] = viewed + [item]
-    return {"status": "recorded", "item": item}
-
-
-def add_item(item: str, tool_context: ToolContext) -> dict:
-    """Adds an item to the user's order.
-
-    Args:
-        item: The exact item name from the menu.
-
-    Returns:
-        A dict with a status and the item.
-    """
-    if item not in MENU:
-        return {"status": "not_found", "item": item}
-    cart = tool_context.state.get("cart", [])
-    tool_context.state["cart"] = cart + [item]
-    return {"status": "added", "item": item}
-
-
-def recommend(tool_context: ToolContext) -> dict:
-    """Suggests add-ons based on the items already in the order.
-
-    Returns:
-        A dict with a status and a list of suggested item names.
-    """
-    cart = tool_context.state.get("cart", [])
-    suggestions = []
-    for item in cart:
-        for other in PAIRS.get(item, []):
-            if other not in cart and other not in suggestions:
-                suggestions.append(other)
-    tool_context.state["suggested"] = suggestions
-    return {"status": "ok", "suggestions": suggestions}
-
-
-# ---------------------------------------------------------------------------
-# Sub-agents. Descriptions are what the parent reads to decide who to hand off
-# to, so write them like a job posting.
-# ---------------------------------------------------------------------------
-
-catalog_agent = LlmAgent(
-    name="catalog_agent",
-    model=MODEL,
-    description=(
-        "Shows the menu, records items the user looks at, "
-        "and adds chosen items to the order."
-    ),
-    instruction=(
-        "Call show_menu to list items. When the user asks about an item, "
-        "call record_view. When they choose one, call add_item."
-    ),
-    tools=[show_menu, record_view, add_item],
-)
-
-recommender_agent = LlmAgent(
-    name="recommender_agent",
-    model=MODEL,
-    description="Suggests add-ons once the user has at least one item in the order.",
-    instruction="Call recommend and present the suggestions. Do not invent items.",
-    tools=[recommend],
-)
-
-# No tools on purpose. It only reads state through the {placeholders} below.
-# {taste?} and {suggested?} are optional: the agent still runs if they are
-# missing from state.
-order_summary_agent = LlmAgent(
-    name="order_summary_agent",
-    model=MODEL,
-    description="Writes the final order summary once the user is done choosing.",
-    instruction=(
-        "Write a short order summary.\n"
-        "Name: {name}\n"
-        "Taste preference: {taste?}\n"
-        "Order: {cart}\n"
-        "Suggested but not added: {suggested?}\n"
-        "Do not add items the user did not choose."
-    ),
-)
-
-# ---------------------------------------------------------------------------
-# Root agent. ADK looks for a variable named root_agent.
-# ---------------------------------------------------------------------------
-
-root_agent = LlmAgent(
-    name="order_assistant",
-    model=MODEL,
-    description="Front door for an ordering assistant.",
-    instruction=(
-        "Greet the user. Ask their name and any taste preference, then "
-        "call save_profile. Hand off to the right specialist after that. "
-        "Suggest add-ons only through the recommender, never from your own guess."
-    ),
-    tools=[save_profile],
-    sub_agents=[catalog_agent, recommender_agent, order_summary_agent],
-)
+root_agent = build_root_agent()
