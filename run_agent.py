@@ -12,7 +12,6 @@ GOOGLE_GENAI_USE_VERTEXAI=TRUE with Google Cloud credentials.
 import argparse
 import asyncio
 import logging
-import os
 import sys
 from typing import Any
 
@@ -20,6 +19,7 @@ from google.adk.runners import InMemoryRunner
 from google.genai import types
 
 from order_assistant_agent.agent import root_agent
+from order_assistant_agent.config import has_credentials
 
 APP_NAME = "order_assistant_agent"
 USER_ID = "demo_user"
@@ -30,11 +30,6 @@ DEFAULT_MESSAGES = [
     "What goes well with them?",
     "That's all. Please summarise my order.",
 ]
-
-
-def has_credentials() -> bool:
-    uses_vertex = os.getenv("GOOGLE_GENAI_USE_VERTEXAI", "").upper() in {"1", "TRUE"}
-    return uses_vertex or bool(os.getenv("GOOGLE_API_KEY"))
 
 
 async def chat(messages: list[str]) -> dict[str, Any]:

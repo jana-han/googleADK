@@ -18,14 +18,20 @@ dependencies = [
 [project.optional-dependencies]
 # Needed for `adk eval`.
 eval = ["google-adk[eval]>=2.17,<3"]
+# Needed for `python -m webapp` (google-adk already pulls these in).
+web = ["fastapi>=0.115", "uvicorn>=0.30"]
 dev = [
+    "httpx>=0.27",
     "pytest>=8",
     "ruff>=0.6",
     "mypy>=1.10",
 ]
 
 [tool.setuptools]
-packages = ["order_assistant_agent"]
+packages = ["order_assistant_agent", "webapp"]
+
+[tool.setuptools.package-data]
+webapp = ["static/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -66,6 +72,7 @@ python_version = "3.11"
 strict = true
 files = [
     "order_assistant_agent",
+    "webapp",
     "run_agent.py",
     "evals",
     "tests/__init__.py",
@@ -74,6 +81,7 @@ files = [
     "tests/test_end_to_end.py",
     "tests/test_evals.py",
     "tests/test_guardrails.py",
+    "tests/test_web.py",
 ]
 
 [[tool.mypy.overrides]]

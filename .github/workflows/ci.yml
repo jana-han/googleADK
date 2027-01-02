@@ -20,7 +20,7 @@ jobs:
           cache: pip
           cache-dependency-path: pyproject.toml
       - name: Install
-        run: pip install -e ".[dev,eval]"
+        run: pip install -e ".[dev,eval,web]"
       - name: Lint
         run: ruff check .
       - name: Format
@@ -28,7 +28,7 @@ jobs:
       - name: Types
         run: mypy
       - name: Tests
-        run: pytest tests/test_tools.py tests/test_end_to_end.py tests/test_evals.py tests/test_guardrails.py
+        run: pytest tests/test_tools.py tests/test_end_to_end.py tests/test_evals.py tests/test_guardrails.py tests/test_web.py
 
   # The Corner Café (cafe_agent, web app, MCP server), including browser tests.
   cafe:
